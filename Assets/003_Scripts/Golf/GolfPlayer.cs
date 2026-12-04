@@ -70,6 +70,7 @@ public sealed class GolfPlayer : MonoBehaviour
                     look.colorSel[ropa] = best; look.Apply();
                 }
                 Random.state = saved;
+                PartyOutfit.Apply(look, member);   // 2026-11-21 · el traje del vestuario de cada jugador
             }
             foreach (var r in go.GetComponentsInChildren<Renderer>(true)) if (r.name.StartsWith("Mano_")) r.gameObject.SetActive(false);
             Transform hand = null;
@@ -165,7 +166,7 @@ public sealed class GolfPlayer : MonoBehaviour
             chargeT += Time.deltaTime;
             Power = Mathf.PingPong(chargeT / .9f, 1f);
             if (!hold) Shoot(Mathf.Max(.04f, Power));
-            if (k != null && k.escapeKey.wasPressedThisFrame) { State = Phase.Ready; Power = 0f; }
+            if (MobileControls.BackPressed()) { State = Phase.Ready; Power = 0f; }
         }
     }
 

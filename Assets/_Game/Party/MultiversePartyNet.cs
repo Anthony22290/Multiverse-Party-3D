@@ -8,10 +8,13 @@ public sealed class MultiversePartyNet : NetworkBehaviour
     [Networked, Capacity(6)] public NetworkArray<NetworkString<_16>> Names => default;
     [Networked, Capacity(6)] public NetworkArray<PlayerRef> Owners => default;
     [Networked, Capacity(6)] public NetworkArray<int> Scores => default;
+    [Networked, Capacity(6)] public NetworkArray<int> LastPoints => default;   // 2026-11-21 · points of the last minigame
     [Networked, Capacity(6)] public NetworkArray<int> Votes => default;
     [Networked, Capacity(6)] public NetworkArray<int> Characters => default;
     [Networked, Capacity(6)] public NetworkArray<int> ColorIdx => default;
-    [Networked, Capacity(120)] public NetworkArray<int> Wins => default;   // 20 games × 6 players
+    /// <summary>2026-11-21 · traje del vestuario de cada miembro (CharacterLook.Encode, "" = bot o sin traje).</summary>
+    [Networked, Capacity(6)] public NetworkArray<NetworkString<_64>> Outfits => default;
+    [Networked, Capacity(384)] public NetworkArray<int> Wins => default;   // 64 games × 6 players (2026-12-03 · con 41 juegos, 180 desbordaba y rompía WriteTo)
     [Networked, Capacity(6)] public NetworkArray<int> Pushes => default;
     [Networked, Capacity(6)] public NetworkArray<int> Pusheds => default;
     [Networked, Capacity(6)] public NetworkArray<int> EmoteCounts => default;
@@ -70,10 +73,27 @@ public sealed class MultiversePartyNet : NetworkBehaviour
     }
 
     [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
-    public void RPC_Join(NetworkString<_16> name, sbyte character, sbyte color, NetworkString<_32> id, RpcInfo info = default)
+    public void RPC_Join(NetworkString<_16> name, sbyte character, sbyte color, NetworkString<_32> id, NetworkString<_64> outfit, RpcInfo info = default)
     {
-        if (Party != null) Party.HostJoin(info.Source, name.ToString(), character, color, id.ToString());
+        if (Party != null) Party.HostJoin(info.Source, name.ToString(), character, color, id.ToString(), outfit.ToString());
     }
+
+    // 2026-11-21 · chat escrito y reacciones: el cliente lo pide al anfitrión y él lo reparte a todos.
+    [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+    public void RPC_Say(string text, RpcInfo info = default) { if (Party != null) Party.HostSay(Party.MemberOf(info.Source), text); }
+
+    [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+    public void RPC_React(sbyte id, RpcInfo info = default) { if (Party != null) Party.HostReact(Party.MemberOf(info.Source), id); }
+
+    [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
+    public void RPC_Said(sbyte member, string text) => PartyChat.Receive(member, text);   // string: NetworkString<_128> pasaba de 512 bytes
+
+    [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
+    public void RPC_Reacted(sbyte member, sbyte id) => PartyChat.ReceiveReaction(member, id);
+
+    /// <summary>2026-11-21 · el anfitrión te expulsó: vuelves al menú sin opción de reentrar.</summary>
+    [Rpc(RpcSources.StateAuthority, RpcTargets.All, InvokeLocal = false)]
+    public void RPC_Kicked([RpcTarget] PlayerRef target) { if (Party != null) Party.OnKicked(); }
 
     [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
     public void RPC_Emote(sbyte id, RpcInfo info = default) { if (Party != null) Party.ApplyEmote(Party.MemberOf(info.Source), id); }

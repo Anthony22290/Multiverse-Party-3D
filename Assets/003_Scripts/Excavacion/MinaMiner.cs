@@ -65,6 +65,7 @@ public sealed class MinaMiner : MonoBehaviour
                     look.colorSel[ropa] = best; look.Apply();
                 }
                 Random.state = saved;
+                PartyOutfit.Apply(look, member);   // 2026-11-21 · el traje del vestuario de cada jugador
             }
             // Nothing else in the hands: the tool goes there.
             foreach (var r in go.GetComponentsInChildren<Renderer>(true)) if (r.name.StartsWith("Mano_")) r.gameObject.SetActive(false);

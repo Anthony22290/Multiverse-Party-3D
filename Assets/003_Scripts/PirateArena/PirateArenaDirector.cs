@@ -42,6 +42,17 @@ public sealed class PirateArenaDirector : MonoBehaviour
     public float DeckLength => _deckLength;
     public float DeckY => _deckY;
     public IReadOnlyList<PirateFighter> Fighters => _fighters;
+    private readonly List<(PirateFighter f, int frame)> _outOrder = new List<(PirateFighter, int)>();
+
+    /// <summary>2026-11-21 · places for the party: the last one standing, then the last to fall first (same frame = tie).</summary>
+    public void ReportPlaces()
+    {
+        var order = new List<(PirateFighter f, int frame)>();
+        foreach (PirateFighter f in _fighters) if (f != null && f.IsAlive) order.Add((f, int.MaxValue));
+        for (int i = _outOrder.Count - 1; i >= 0; i--) if (!order.Exists(o => o.f == _outOrder[i].f)) order.Add(_outOrder[i]);
+        foreach (PirateFighter f in _fighters) if (f != null && !order.Exists(o => o.f == f)) order.Add((f, -1));
+        PartyRank.Report(order, o => _fighters.IndexOf(o.f), (a, b) => a.frame == b.frame, _fighters.Count);
+    }
 
     public void Configure(float deckWidth, float deckLength, float deckY, Camera camera, PirateArenaBootstrap bootstrap)
     {
@@ -155,6 +166,7 @@ public sealed class PirateArenaDirector : MonoBehaviour
     {
         if (fighter == null || !fighter.IsAlive) return;
         fighter.Eliminate();
+        _outOrder.Add((fighter, Time.frameCount));   // 2026-11-21: orden de eliminación para los puestos
         if (reason.Contains("agua")) PirateArenaAudio.Play(PirateArenaAudio.Sound.Splash, fighter.transform.position);
         _eventText = fighter.IsHuman ? "¡ELIMINADO! " + reason : fighter.DisplayName + " " + reason;
         _eventTextUntil = Time.time + 2.4f;
@@ -199,11 +211,13 @@ public sealed class PirateArenaDirector : MonoBehaviour
         _finished = true;
         Winner = living.Count == 1 ? living[0] : null;
         _result = living.Count == 1 ? living[0].DisplayName + " gana la cubierta" : "¡Todos al agua!";
+        if (!NetworkDriven) { ReportPlaces(); }
         if (!NetworkDriven) MultiverseParty.ReportMinigame(Winner != null ? _fighters.IndexOf(Winner) : -1);
     }
 
     public void RestartRound()
     {
+        _outOrder.Clear();
         foreach (PirateFighter fighter in _fighters) if (fighter != null) fighter.ReleaseGrab(false);
         foreach (PirateFighter fighter in _fighters)
             if (fighter != null) fighter.Respawn();
@@ -217,6 +231,7 @@ public sealed class PirateArenaDirector : MonoBehaviour
 
     private void OnGUI()
     {
+        if (MultiversePartyOverlay.CardShown) return;   // 2026-11-25: la tarjeta de puntos de la fiesta va encima
         if (PirateSession.Instance != null && PirateSession.Instance.MenuOpen) return;
         if (hudText == null)
         {
@@ -236,8 +251,6 @@ public sealed class PirateArenaDirector : MonoBehaviour
         Panel(new Rect(18, 18, 265, 82));
         GUI.Label(new Rect(32, 27, 260, 30), "ARENA DEL CAOS", hudTitle);
         GUI.Label(new Rect(32, 61, 260, 28), "EN PIE  " + alive + " / " + _fighters.Count + "    ·    " + FormatTime(_roundTime), hudText);
-        Panel(new Rect(18, height - 54, 1180, 36));
-        GUI.Label(new Rect(32, height - 51, 1155, 30), "CLICS agarrar   ·   E golpear   ·   SHIFT levantar   ·   F lanzar   ·   " + (MultiverseParty.InMatch ? "" : "ESC menú / controles   ·   ") + "M música", statusText);
         DrawFighterStatus(width, scale);
         if (!IsPlaying && !_finished)
             GUI.Label(new Rect(width * 0.25f, height * 0.35f, width * 0.5f, 80),

@@ -16,7 +16,7 @@ using UnityEngine.SceneManagement;
 public sealed class AtrapaDirector : MonoBehaviour
 {
     public const float CountdownSeconds = 4f, Flight = 1.5f, CatchWindow = 1.45f, ResolveSlack = .4f, AfterThrow = 1.3f;
-    public const int StartLives = 3, Goal = 10, MaxThrows = 30;
+    public const int StartLives = 3, Goal = 10, MaxThrows = 40;
 
     [Tooltip("Personaje (Fiestero de juguete con CharacterLook y Animator).")] public GameObject characterPrefab;
     public static bool AutoHuman;
@@ -135,7 +135,7 @@ public sealed class AtrapaDirector : MonoBehaviour
     void Update()
     {
         var k = Keyboard.current;
-        if (k != null && k.escapeKey.wasPressedThisFrame) Paused = !Paused;
+        // 2026-11-21: Escape abre el menú de pausa común (PartyPauseMenu)
         if (k != null && k.rKey.wasPressedThisFrame && State == Phase.Finished && !MultiverseParty.InMatch) SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         if (!IsClient)
         {
@@ -176,7 +176,7 @@ public sealed class AtrapaDirector : MonoBehaviour
 
     void LocalInput()
     {
-        if (Paused || State != Phase.Playing || Human == null || Human.IsBot || Human.Out) return;
+        if (Paused || State != Phase.Playing || Human == null || Human.IsBot || Human.Out || Human.Score >= Goal) return;
         var k = Keyboard.current; var m = Mouse.current; var g = Gamepad.current;
         bool press = (k != null && (k.spaceKey.wasPressedThisFrame || k.eKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame))
                   || (m != null && m.leftButton.wasPressedThisFrame) || (g != null && (g.buttonSouth.wasPressedThisFrame || g.rightTrigger.wasPressedThisFrame));
@@ -206,7 +206,7 @@ public sealed class AtrapaDirector : MonoBehaviour
             ThrowState = Throw.Ready; CatcherSlot = -1; presses.Clear(); falseStarts.Clear(); botPlan.Clear();
             foreach (var p in Players)
             {
-                if (!p.IsBot || p.Out) continue;
+                if (!p.IsBot || p.Out || p.Score >= Goal) continue;   // 2026-11-21: quien llega a la meta ya no juega
                 float skill = MultiverseSettings.BotSkill(.35f + (float)(new System.Random(unchecked(Seed + p.Slot * 77)).NextDouble()) * .55f);
                 if (AtrapaItem.Bad(Item)) botPlan[p.Slot] = rng.NextDouble() < .22 * (1f - skill) + .03 ? .28f + (float)rng.NextDouble() * .3f : -1f;
                 else if (rng.NextDouble() < .05) botPlan[p.Slot] = -2f;   // false start now and then
@@ -232,7 +232,7 @@ public sealed class AtrapaDirector : MonoBehaviour
 
     public void HostPress(int slot, int throwIndex, float reaction)
     {
-        if (throwIndex != ThrowIndex || ThrowState == Throw.Done || slot < 0 || slot >= Players.Count || Players[slot].Out) return;
+        if (throwIndex != ThrowIndex || ThrowState == Throw.Done || slot < 0 || slot >= Players.Count || Players[slot].Out || Players[slot].Score >= Goal) return;
         if (presses.ContainsKey(slot) || falseStarts.Contains(slot)) return;
         if (reaction < 0f) { falseStarts.Add(slot); return; }
         presses[slot] = Mathf.Max(.05f, reaction);
@@ -254,9 +254,9 @@ public sealed class AtrapaDirector : MonoBehaviour
 
     bool EndCheck()
     {
-        int alive = Players.Count(p => !p.Out);
-        bool goal = Players.Any(p => p.Score >= Goal);
-        if (goal || ThrowIndex + 1 >= MaxThrows || alive <= (Players.Count > 1 ? 1 : 0)) { Finish(); return true; }
+        // 2026-11-21: sigue hasta que todos lleguen a 10 o se queden sin vidas (o se acaben los tiros).
+        bool allDone = Players.All(p => p.Out || p.Score >= Goal);
+        if (allDone || ThrowIndex + 1 >= MaxThrows) { Finish(); return true; }
         return false;
     }
 
@@ -267,6 +267,7 @@ public sealed class AtrapaDirector : MonoBehaviour
         State = Phase.Finished; WinnerSlot = best != null ? best.Slot : -1;
         Result = best != null ? "¡" + best.DisplayName.ToUpperInvariant() + " GANA CON " + best.Score + " PUNTOS!" : "SIN GANADOR";
         Celebrate(); Dirty = true; Net?.SendWorld();
+        PartyRank.Report(Ranking(), p => p.Slot, (a, b) => Mathf.Min(a.Score, Goal) == Mathf.Min(b.Score, Goal), Players.Count);   // 2026-11-21: mismos puntos = empate (las vidas no cuentan)
         PartyLink.Finish(WinnerSlot);
     }
 
@@ -277,7 +278,7 @@ public sealed class AtrapaDirector : MonoBehaviour
         if (item != null) item.gameObject.SetActive(false);
     }
 
-    public List<AtrapaPlayer> Ranking() => Players.OrderByDescending(p => p.Score).ThenByDescending(p => p.Lives).ThenBy(p => p.Slot == WinnerSlot ? 0 : 1).ToList();
+    public List<AtrapaPlayer> Ranking() => Players.OrderByDescending(p => Mathf.Min(p.Score, Goal)).ThenByDescending(p => p.Lives).ThenBy(p => p.Slot == WinnerSlot ? 0 : 1).ToList();
 
     // ------------------------------------------------------------------ presentation (every computer)
 

@@ -26,7 +26,7 @@ public sealed class EscapeDirector : MonoBehaviour
     public const float FinishGrace = 360f;
     /// <summary>Seconds the final ranking stays up before the party moves on.</summary>
     public const float EndDelay = 6f;
-    /// <summary>Asking for a clue (H) freezes you this long.</summary>
+    /// <summary>Asking for a clue (P) freezes you this long.</summary>
     public const float ClueFreeze = 10f;
     /// <summary>Party members played by the AI race as ghosts (simulated times). False: only people race.</summary>
     public static bool GhostRivals = true;
@@ -471,6 +471,7 @@ public sealed class EscapeDirector : MonoBehaviour
         }
         HUD?.ShowResults();
         if (!MultiverseParty.InMatch) return;
+        PartyRank.Report(Ranking, r => r.Slot, (a, b) => !a.Finished && !b.Finished && a.Rooms == b.Rooms, Racers.Count);   // 2026-11-21: por tiempo; sin terminar, por salas
         if (Net != null) { if (PartyLink.IsHost) PartyLink.FinishMember(winner != null ? winner.Member : -1); else PartyLink.Finish(-1); }
         else PartyLink.Finish(winner != null ? winner.Slot : -1);
     }

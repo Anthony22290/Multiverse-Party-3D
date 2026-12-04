@@ -127,6 +127,27 @@ public sealed class PinturaDirector : MonoBehaviour, IMoverHost
             EscapeKit.Shape(PrimitiveType.Cylinder, root, "Bote", c + Vector3.up * 1.2f, new Vector3(2.4f, 1.2f, 2.4f), EscapeKit.Paint(new Color(.85f, .85f, .88f), .6f), false);
             EscapeKit.Shape(PrimitiveType.Cylinder, root, "Pintura", c + Vector3.up * 2.42f, new Vector3(2.2f, .02f, 2.2f), EscapeKit.Paint(splats[s], .7f), false);
         }
+        // 2026-11-25 · Decorado: árboles alrededor, charcos de pintura en el césped, banderines entre las esquinas y burbujas.
+        var drnd = new System.Random(5);
+        for (int k = 0; k < 28; k++)
+        {
+            float a = k * (360f / 28f) * Mathf.Deg2Rad + (float)drnd.NextDouble() * .1f, r = Half + 7f + (float)drnd.NextDouble() * 6f;
+            PartyDecor.Tree(root, new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r), 1.1f + (float)drnd.NextDouble() * .6f, drnd);
+        }
+        for (int k = 0; k < 16; k++)
+        {
+            float a = (float)drnd.NextDouble() * Mathf.PI * 2f, r = Half + 2.2f + (float)drnd.NextDouble() * 3.5f;
+            float sz = 1.2f + (float)drnd.NextDouble() * 1.6f;
+            EscapeKit.Shape(PrimitiveType.Cylinder, root, "Charco de pintura", new Vector3(Mathf.Cos(a) * r, .0f, Mathf.Sin(a) * r), new Vector3(sz, .02f, sz * .75f), EscapeKit.Paint(splats[k % splats.Length], .7f), false);
+        }
+        for (int s = 0; s < 4; s++)
+        {
+            var c0 = new Vector3((s % 2 == 0 ? -1 : 1) * (Half + 1.2f), 0, (s < 2 ? -1 : 1) * (Half + 1.2f));
+            PartyDecor.Pole(root, c0, 4.2f, splats[s]);
+        }
+        Vector3 C(int i) => new Vector3((i == 0 || i == 3 ? -1 : 1) * (Half + 1.2f), 4.2f, (i < 2 ? -1 : 1) * (Half + 1.2f));
+        for (int s = 0; s < 4; s++) PartyDecor.Bunting(root, C(s), C((s + 1) % 4), 16, 1f);
+        PartyDecor.Floaters(root, 26, Vector3.zero, Half + 12f, 1f, 9f, splats, .35f, .9f, false);
         var sun = new GameObject("Luz").AddComponent<Light>(); sun.type = LightType.Directional; sun.intensity = 1.05f; sun.transform.rotation = Quaternion.Euler(55f, 35f, 0); sun.shadows = LightShadows.Soft;
     }
 
@@ -164,7 +185,7 @@ public sealed class PinturaDirector : MonoBehaviour, IMoverHost
     void Update()
     {
         var k = Keyboard.current;
-        if (k != null && k.escapeKey.wasPressedThisFrame) Paused = !Paused;
+        // 2026-11-21: Escape abre el menú de pausa común (PartyPauseMenu)
         if (k != null && k.rKey.wasPressedThisFrame && State == Phase.Finished && !MultiverseParty.InMatch) SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         if (!IsClient)
         {
@@ -296,6 +317,7 @@ public sealed class PinturaDirector : MonoBehaviour, IMoverHost
         State = Phase.Finished; WinnerSlot = best;
         Result = best >= 0 ? "¡" + Players[best].DisplayName.ToUpperInvariant() + " PINTA EL " + Mathf.RoundToInt(Counts[best] * 100f / Grid.Length) + "%!" : "SIN GANADOR";
         Celebrate(); Dirty = true; Net?.SendWorld();
+        PartyRank.Report(Ranking(), p => p.Slot, (a, b) => Counts[a.Slot] == Counts[b.Slot], Players.Count);   // 2026-11-21
         PartyLink.Finish(WinnerSlot);
     }
 

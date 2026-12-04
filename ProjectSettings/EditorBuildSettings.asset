@@ -65,5 +65,74 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/001_Scenes/MemoriaMusical.unity
     guid: b140788bc44631344b08e79e765421ab
+  - enabled: 1
+    path: Assets/001_Scenes/TiempoExacto.unity
+    guid: 49e2d72ada595904db6a49a381945fe6
+  - enabled: 1
+    path: Assets/001_Scenes/CarreraGravedad.unity
+    guid: 6cea502a6e3feae4681dd90c024fa80a
+  - enabled: 1
+    path: Assets/001_Scenes/Francotirador.unity
+    guid: f280fa12b327fee41b6382dc6a78e0e6
+  - enabled: 1
+    path: Assets/001_Scenes/CartasLocas.unity
+    guid: cc7a6617eb2259c44928ac0f0fe12783
+  - enabled: 1
+    path: Assets/001_Scenes/MuroLoco.unity
+    guid: 4caace25c75f103478727cbde4d22ade
+  - enabled: 1
+    path: Assets/001_Scenes/ParkourLoco.unity
+    guid: d6def073eb56d7640937d64bfba5a3fb
+  - enabled: 1
+    path: Assets/001_Scenes/UnaBala.unity
+    guid: 6aea38cb999683c489730829f61ac73a
+  - enabled: 1
+    path: Assets/001_Scenes/BotonCaos.unity
+    guid: 8e3c0ef0ceadc544d969b45aaed01795
+  - enabled: 1
+    path: Assets/001_Scenes/Equipos/2FutbolLoco.unity
+    guid: 0f70ff8637eef6448a5896ef0067c6f9
+  - enabled: 1
+    path: Assets/001_Scenes/Equipos/2CapturaBandera.unity
+    guid: 8d6ba4a801367e54aa9e266f58119ad0
+  - enabled: 1
+    path: Assets/001_Scenes/Equipos/2Dominacion.unity
+    guid: 6c039f3c416ea974a9e62a097f127d9b
+  - enabled: 1
+    path: Assets/001_Scenes/Equipos/2Quemados.unity
+    guid: dd65c31043cb3cf47bcf6a1c7a05deee
+  - enabled: 1
+    path: Assets/001_Scenes/Equipos/2TiraYAfloja.unity
+    guid: cc1f6c9d73bb948428c6e44589a406ac
+  - enabled: 1
+    path: Assets/001_Scenes/Equipos/2RelevosLocos.unity
+    guid: 9764d6d60ee95854ea7a44d9eacb6224
+  - enabled: 1
+    path: Assets/001_Scenes/Equipos/2Congelados.unity
+    guid: 99c832bb56eb8cc408651cc22804fbfe
+  - enabled: 1
+    path: Assets/001_Scenes/Equipos/2VoleiPlaya.unity
+    guid: 354c73d19b2a7ab4d9e6966cc0464a09
+  - enabled: 1
+    path: Assets/001_Scenes/Equipos/2SumoEquipos.unity
+    guid: 0ebe0eadc889ae749bba2c1e77fece52
+  - enabled: 1
+    path: Assets/001_Scenes/Equipos/2EmpujaElCarro.unity
+    guid: e41d985dfd1cfb044a5fab61dd590c15
+  - enabled: 1
+    path: Assets/001_Scenes/Equipos/2LadronesDeOro.unity
+    guid: 5a10f5501c0c3ef42b58d3be9e24758e
+  - enabled: 1
+    path: Assets/001_Scenes/Equipos/2RemoLoco.unity
+    guid: 8172aa15c4dc9234d97929964ad301f0
+  - enabled: 1
+    path: Assets/001_Scenes/Equipos/2BaldosasColores.unity
+    guid: fa320935b5fb8374ea9fd6121d3d17e9
+  - enabled: 1
+    path: Assets/001_Scenes/Equipos/2PistolasAgua.unity
+    guid: e20701aa13fd5ce4d94dc36c5a2644d4
+  - enabled: 1
+    path: Assets/001_Scenes/Equipos/2CombaGigante.unity
+    guid: 155394cca08d73345b81d97cd71a7eef
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

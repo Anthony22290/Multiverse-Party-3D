@@ -59,6 +59,7 @@ public sealed class RepartoPlayer : MonoBehaviour
                     look.colorSel[ropa] = best; look.Apply();
                 }
                 Random.state = saved;
+                PartyOutfit.Apply(look, member);   // 2026-11-21 · el traje del vestuario de cada jugador
             }
             foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
         }

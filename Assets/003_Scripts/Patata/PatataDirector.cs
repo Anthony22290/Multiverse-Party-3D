@@ -97,7 +97,7 @@ public sealed class PatataDirector : MonoBehaviour
     void Update()
     {
         var k = Keyboard.current;
-        if (k != null && k.escapeKey.wasPressedThisFrame) Paused = !Paused;
+        // 2026-11-21: Escape abre el menú de pausa común (PartyPauseMenu)
         if (k != null && k.rKey.wasPressedThisFrame && State == Phase.Finished && !MultiverseParty.InMatch) SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         float dt = Time.deltaTime;
         PhaseTime += dt;
@@ -176,6 +176,7 @@ public sealed class PatataDirector : MonoBehaviour
         State = Phase.Finished; WinnerSlot = slot; PhaseTime = 0f;
         Result = slot >= 0 ? "¡" + Players[slot].DisplayName.ToUpperInvariant() + " SOBREVIVE A LA PATATA!" : "SIN GANADOR";
         Celebrate(); Dirty = true; Net?.SendWorld();
+        PartyRank.Report(Ranking(), p => p.Slot, (a, b) => a.Alive && b.Alive, Players.Count);   // 2026-11-21
         PartyLink.Finish(WinnerSlot);
     }
 

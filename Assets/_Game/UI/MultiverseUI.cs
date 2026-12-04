@@ -187,6 +187,34 @@ public static class MultiverseUI
         var sh = go.AddComponent<Shadow>(); sh.effectColor = c; sh.effectDistance = offset;
     }
 
+    /// <summary>
+    /// 2026-11-21 · Los HUD de OnGUI dibujan cada línea en una caja fija: si el texto no cabe, saltaba de renglón y se
+    /// montaba sobre la línea siguiente (o se cortaba). Aquí se encoge la letra hasta que cabe en una línea (mín. 60 %);
+    /// si aun así no cabe, se deja en dos líneas solo si la caja tiene alto para ello. El llamador restaura el estilo.
+    /// </summary>
+    static readonly System.Text.RegularExpressions.Regex ColorTags = new System.Text.RegularExpressions.Regex("</?color[^>]*>", System.Text.RegularExpressions.RegexOptions.Compiled | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    /// <summary>2026-11-25: el texto sin etiquetas &lt;color&gt;, para dibujar sombras negras (con color se veían dobles).</summary>
+    public static string NoColorTags(string text) => string.IsNullOrEmpty(text) || text.IndexOf('<') < 0 ? text : ColorTags.Replace(text, "");
+
+    public static void FitOnGUI(Rect r, string text, GUIStyle s)
+    {
+        if (string.IsNullOrEmpty(text) || s == null || r.width < 4) return;
+        int size = s.fontSize > 0 ? s.fontSize : 14, min = Mathf.Max(9, Mathf.RoundToInt(size * .6f));
+        bool wrap = s.wordWrap; var content = new GUIContent(text);
+        s.fontSize = size; s.wordWrap = false;
+        var sz = s.CalcSize(content);
+        if (sz.x <= r.width + 1 && sz.y <= r.height + 4) return;
+        while (s.fontSize > min && (sz.x > r.width + 1 || sz.y > r.height + 4)) { s.fontSize--; sz = s.CalcSize(content); }
+        if (sz.x <= r.width + 1) return;
+        if (wrap)
+        {
+            s.wordWrap = true; s.fontSize = size;
+            while (s.fontSize > min && s.CalcHeight(content, r.width) > r.height + 4) s.fontSize--;
+            if (s.CalcHeight(content, r.width) <= r.height + 4) return;
+        }
+        s.wordWrap = false; s.fontSize = min;
+    }
+
     // ---------- IMGUI helpers (Arena del Caos HUD uses OnGUI) ----------
     static GUIStyle imguiPanel;
     public static void DrawPanel(Rect rect, Color fill, Color edge)

@@ -104,13 +104,13 @@ public sealed class NaveShip : MonoBehaviour
         var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         label = new GameObject("Marcador").AddComponent<TextMesh>(); label.transform.SetParent(transform, false); label.transform.localPosition = Vector3.up * 3.7f;
         label.font = font; label.GetComponent<MeshRenderer>().sharedMaterial = font.material; label.anchor = TextAnchor.MiddleCenter; label.alignment = TextAlignment.Center;
-        label.fontSize = 64; label.characterSize = .05f; label.color = color; label.fontStyle = FontStyle.Bold;
+        label.fontSize = 64; label.characterSize = .04f; label.color = color; label.fontStyle = FontStyle.Bold;
         Refresh(owner);
         // A solid block so nobody walks through the ship.
         var box = gameObject.AddComponent<BoxCollider>(); box.center = new Vector3(0, 1.1f, 0); box.size = new Vector3(2.2f, 2.2f, 4.2f);
     }
 
-    public void Refresh(string owner) { if (label != null) label.text = owner + "\n" + Count + "/5"; }
+    public void Refresh(string owner) { if (label != null) label.text = Count + "/5"; }   // 2026-11-25: sin nombre (el jugador ya lleva el suyo encima; se veía doble)
 
     public void Install(int type, string owner, bool fx)
     {

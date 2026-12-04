@@ -9,6 +9,7 @@ public sealed class SueloHUD : MonoBehaviour
 
     void OnGUI()
     {
+        if (MultiversePartyOverlay.CardShown) return;   // 2026-11-25: la tarjeta de puntos de la fiesta va encima
         var d = Director; if (d == null) return;
         PartyHud.Begin(new Color(.18f, .06f, .05f, .86f), new Color(1f, .55f, .3f, .9f));
         var me = d.Human;
@@ -29,6 +30,6 @@ public sealed class SueloHUD : MonoBehaviour
             var rank = d.Ranking();
             PartyHud.Results(d.Result, Title, rank.Select((p, i) => (p.DisplayName, p.Color, i == 0 ? "¡último en pie!" : p.Out ? "a la lava" : "aguantó", p.IsHuman)).ToList());
         }
-        if (d.Paused) PartyHud.Pause(() => d.Paused = false, d.Quit);
+        if (d.Paused && !PartyPauseMenu.IsOpen) PartyHud.Pause(() => d.Paused = false, d.Quit);
     }
 }

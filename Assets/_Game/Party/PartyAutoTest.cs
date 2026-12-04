@@ -36,7 +36,17 @@ public sealed class PartyAutoTest : MonoBehaviour
         SceneManager.sceneLoaded += (s, m) => t.OnScene(s);
         Application.logMessageReceived += (msg, stack, type) => { if (type == LogType.Error || type == LogType.Exception) t.Log("ERROR " + msg + "\n" + stack); };
         Application.runInBackground = true;
+        // 2026-11-21 · chat y reacciones: lo que llega al cliente queda en el registro.
+        PartyChat.OnText += (m, text) =>
+        {
+            t.Log("CHAT de " + Who(m) + ": " + text);
+            if (Who(m) == "Anfitrion" && MultiverseParty.Instance != null) { MultiverseParty.Instance.Say("recibido: " + text); MultiverseParty.Instance.React(5); }
+        };
+        PartyChat.OnReaction += (m, id) => t.Log("REACCIÓN de " + Who(m) + ": " + PartyChat.ReactionNames[id]);
     }
+
+    static string Who(int m) { var p = MultiverseParty.Instance; return p != null && m >= 0 && m < p.Members.Count ? p.Members[m].Name : "?" + m; }
+    bool saidHello; string lastMenuStatus = "";
 
     void Log(string line)
     {
@@ -48,6 +58,7 @@ public sealed class PartyAutoTest : MonoBehaviour
     {
         sceneAt = Time.realtimeSinceStartup; shot = 0;
         Log("ESCENA " + s.name);
+        if (s.name == MultiverseParty.MenuScene && joined) Log("MENÚ: " + MultiverseParty.LastStatus);
         if (!autoHuman) return;
         var z = FindAnyObjectByType<SurvivalDirector>(); if (z != null) z.AutoHuman = true;
         var e = FindAnyObjectByType<EscapeDirector>(); if (e != null) e.AutoHuman = true;
@@ -80,6 +91,12 @@ public sealed class PartyAutoTest : MonoBehaviour
             rejoinDone = true; joined = false; nextJoin = Time.realtimeSinceStartup + 3f;
             Log("PRUEBA: me desconecto a mitad del minijuego");
             MultiverseParty.Instance?.LeaveToMenu("prueba de reconexión");
+        }
+        var party = MultiverseParty.Instance;
+        if (!saidHello && joined && party != null && party.Seated && SceneManager.GetActiveScene().name == MultiverseParty.HubScene && Time.realtimeSinceStartup - sceneAt > 3f)
+        {
+            saidHello = true; party.Say("hola desde el cliente"); party.React(5);
+            Log("ENVIADO chat y reacción · mi traje " + (party.Local != null ? party.Local.Outfit : "?"));
         }
         if (probe == null || Time.realtimeSinceStartup < nextProbe) return;
         nextProbe = Time.realtimeSinceStartup + 2f;

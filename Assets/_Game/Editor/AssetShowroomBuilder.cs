@@ -148,6 +148,8 @@ public static class AssetShowroomBuilder
         if (active.isDirty) return "FAIL la escena abierta tiene cambios sin guardar: " + active.path;
         Directory.CreateDirectory(Gen); Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
 
+        MoldableCharacterFactory.BuildAll();
+
         var entries = new List<(string name, string dir)>();
         foreach (var root in Roots)
             foreach (var d in Directory.GetDirectories(root).Select(p => p.Replace('\\', '/') + "/").OrderBy(p => p))
@@ -155,6 +157,8 @@ public static class AssetShowroomBuilder
                 string n = Path.GetFileName(d.TrimEnd('/'));
                 if (File.Exists(d + n + ".fbx")) entries.Add((n, d));
             }
+        var moldNames = MoldableCharacterFactory.Archetypes;
+        int totalPedestals = moldNames.Length + entries.Count;
 
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
@@ -169,14 +173,62 @@ public static class AssetShowroomBuilder
         cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(.2f, .23f, .28f); cam.fieldOfView = 40f;
         camGo.AddComponent<AudioListener>();
 
-        float spacing = 4.5f, startX = -(entries.Count - 1) * spacing * .5f;
+        float spacing = 4.5f, startX = -(totalPedestals - 1) * spacing * .5f;
         var floor = GameObject.CreatePrimitive(PrimitiveType.Cylinder); floor.name = "Suelo";
-        floor.transform.localScale = new Vector3(Mathf.Max(entries.Count * spacing + 10f, 80f), .05f, 50f); floor.transform.position = new Vector3(0, -.05f, -10f);
+        floor.transform.localScale = new Vector3(Mathf.Max(totalPedestals * spacing + 12f, 90f), .05f, 50f); floor.transform.position = new Vector3(0, -.05f, -10f);
         floor.GetComponent<Renderer>().sharedMaterial = Solid("Suelo.mat", new Color(.36f, .38f, .42f));
         var pedMat = Solid("Pedestal.mat", new Color(.55f, .5f, .45f));
 
-        var show = new GameObject("Probador").AddComponent<AssetShowroom>(); show.cam = cam;
+        var show = new GameObject("Probador").AddComponent<AssetShowroom>(); show.cam = cam; show.initialSelection = 0;
         var log = new List<string>();
+
+        GameObject CreatePedestal(int index, string title)
+        {
+            var ped = new GameObject("Pedestal " + title); ped.transform.position = new Vector3(startX + index * spacing, 0, 0);
+            var top = GameObject.CreatePrimitive(PrimitiveType.Cylinder); top.name = "Base"; top.transform.SetParent(ped.transform, false);
+            top.transform.localScale = new Vector3(2.4f, .08f, 2.4f); top.transform.localPosition = Vector3.up * .08f;
+            top.GetComponent<Renderer>().sharedMaterial = pedMat; Object.DestroyImmediate(top.GetComponent<Collider>());
+            var label3d = new GameObject("Nombre").AddComponent<TextMesh>(); label3d.transform.SetParent(ped.transform, false);
+            label3d.text = title; label3d.anchor = TextAnchor.MiddleCenter; label3d.characterSize = .12f; label3d.fontSize = 48; label3d.color = Color.white;
+            label3d.transform.localPosition = new Vector3(0, .2f, 1.35f); label3d.transform.localRotation = Quaternion.Euler(90, 180, 0);
+            return ped;
+        }
+
+        for (int m = 0; m < moldNames.Length; m++)
+        {
+            string name = moldNames[m];
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(MoldableCharacterFactory.OutDir + name + ".prefab");
+            if (prefab == null) continue;
+            var ped = CreatePedestal(m, name);
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab, ped.transform);
+            PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            model.name = name; model.transform.localPosition = Vector3.up * .16f;
+            var anim = model.GetComponent<Animator>();
+            var ctrl = anim.runtimeAnimatorController as AnimatorController;
+            var states = ctrl != null ? ctrl.layers[0].stateMachine.states.Select(st => st.state.name).ToList() : new List<string>();
+            if (states.Remove("Idle")) states.Insert(0, "Idle");
+            var ml = model.GetComponent<MoldableCharacterLook>();
+            ml.Init();
+            var smrs = model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            int tris = smrs.Sum(s => s.sharedMesh ? s.sharedMesh.triangles.Length / 3 : 0);
+            var body = smrs.Where(r => r.name.StartsWith("Cuerpo_")).ToArray();
+            var b = body.Length > 0 ? body[0].bounds : PirateArenaVisuals.BoundsOf(model);
+            foreach (var r in body) b.Encapsulate(r.bounds);
+            show.items.Add(new AssetShowroom.Item
+            {
+                name = name,
+                folder = MoldableCharacterFactory.OutDir,
+                animator = anim,
+                root = model.transform,
+                states = states.ToArray(),
+                moldLook = ml,
+                triangles = tris,
+                bones = smrs.Length > 0 ? smrs.Max(s => s.bones.Length) : 0,
+                height = Mathf.Max(1.4f, b.size.y)
+            });
+            log.Add($"{name} (moldeable): {states.Count - 1} clips, {tris} tris, {b.size.y:0.00} m");
+        }
+
         for (int i = 0; i < entries.Count; i++)
         {
             var (name, dir) = entries[i];
@@ -205,13 +257,7 @@ public static class AssetShowroomBuilder
             sm.defaultState = idle;
             names.Remove(idle.name); names.Insert(0, idle.name);
 
-            var ped = new GameObject("Pedestal " + name); ped.transform.position = new Vector3(startX + i * spacing, 0, 0);
-            var top = GameObject.CreatePrimitive(PrimitiveType.Cylinder); top.name = "Base"; top.transform.SetParent(ped.transform, false);
-            top.transform.localScale = new Vector3(2.4f, .08f, 2.4f); top.transform.localPosition = Vector3.up * .08f;
-            top.GetComponent<Renderer>().sharedMaterial = pedMat; Object.DestroyImmediate(top.GetComponent<Collider>());
-            var label3d = new GameObject("Nombre").AddComponent<TextMesh>(); label3d.transform.SetParent(ped.transform, false);
-            label3d.text = name; label3d.anchor = TextAnchor.MiddleCenter; label3d.characterSize = .12f; label3d.fontSize = 48; label3d.color = Color.white;
-            label3d.transform.localPosition = new Vector3(0, .2f, 1.35f); label3d.transform.localRotation = Quaternion.Euler(90, 180, 0);
+            var ped = CreatePedestal(moldNames.Length + i, name);
 
             var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(main));
             PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
@@ -234,7 +280,7 @@ public static class AssetShowroomBuilder
         camGo.transform.position = new Vector3(0, 2, 8); camGo.transform.LookAt(Vector3.up);
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();
-        return $"OK {entries.Count} modelos → {ScenePath}\n" + string.Join("\n", log);
+        return $"OK {totalPedestals} modelos → {ScenePath}\n" + string.Join("\n", log);
     }
 }
 #endif

@@ -72,6 +72,7 @@ public sealed class PartyMover : MonoBehaviour
                     look.colorSel[ropa] = best; look.Apply();
                 }
                 Random.state = saved;
+                PartyOutfit.Apply(look, member);   // 2026-11-21 · el traje del vestuario de cada jugador
             }
             foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
         }
@@ -150,6 +151,8 @@ public sealed class PartyMover : MonoBehaviour
     public void Slip(float seconds = 1.2f) { slipUntil = Time.time + seconds; stunUntil = Time.time + seconds * .6f; if (!Puppet && vel.sqrMagnitude < 9f) vel = transform.forward * 5f; }
     public void ShowStun(float s = .6f) { stunUntil = Mathf.Max(stunUntil, Time.time + s); }
     public void ShowDash() { if (!Dashing) dashUntil = Time.time + DashTime; }
+    /// <summary>Moves the character by <paramref name="delta"/> without stopping its run (pushed by a wall, Muro Loco).</summary>
+    public void Nudge(Vector3 delta) { bool e = cc.enabled; cc.enabled = false; transform.position += delta; cc.enabled = e; }
     public void Teleport(Vector3 p, bool resetVel = true) { bool e = cc.enabled; cc.enabled = false; transform.position = p; cc.enabled = e && !Puppet; if (resetVel) vel = Vector3.zero; Net.Clear(); }
     /// <summary>Knocked out of the minigame: hidden (with a puff) until <see cref="Revive"/>.</summary>
     public void SetOut()

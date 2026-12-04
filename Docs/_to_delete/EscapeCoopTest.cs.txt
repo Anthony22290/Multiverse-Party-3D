@@ -1,0 +1,160 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading.Tasks;
+using UnityEditor;
+using UnityEngine;
+
+/// <summary>
+/// Co-op rules of the escape tower (2026-11-16): stations with owners, asking a bot, the team lock at the door,
+/// the blind keypad owner and bots that wait for the player. The local player is NOT driven by a bot here, so the
+/// test proves the team cannot finish without them; the test then "plays" the player when needed.
+/// Usage (ClaudeBridge): run EscapeCoopTest.Force → open SalaDeEscape → play → run EscapeCoopTest.Run
+/// </summary>
+public static class EscapeCoopTest
+{
+    public static string Force()
+    {
+        PlayerPrefs.SetString("Escape_Salas", "RoomClock,RoomCipher,RoomBraziers,RoomLibrary,RoomNumbers,RoomTiles,RoomPortal");
+        PlayerPrefs.Save();
+        return "ok";
+    }
+
+    static EscapeDirector d;
+    static async Task Game(float seconds)
+    {
+        float until = d.Elapsed + seconds, real = Time.realtimeSinceStartup + seconds * 2f + 5f;
+        while (Application.isPlaying && d.Elapsed < until && Time.realtimeSinceStartup < real) await Task.Delay(50);
+    }
+    static async Task<bool> Until(System.Func<bool> ok, float seconds)
+    {
+        float until = d.Elapsed + seconds, real = Time.realtimeSinceStartup + seconds * 2f + 5f;
+        while (Application.isPlaying && !ok() && d.Elapsed < until && Time.realtimeSinceStartup < real) await Task.Delay(50);
+        return ok();
+    }
+    static string P(bool ok) => ok ? "PASS" : "FAIL";
+
+    static void Look(Vector3 at)
+    {
+        var h = d.Human; var v = d.View;
+        Vector3 to = at - (h.transform.position + Vector3.up * EscapeCamera.EyeHeight);
+        float yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, pitch = -Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg;
+        var t = typeof(EscapeCamera);
+        t.GetField("<Yaw>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(v, yaw);
+        t.GetField("pitch", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(v, pitch);
+    }
+
+    static async Task Shot(string name, Vector3 standLocal, Vector3 lookLocal, EscapeRoom room)
+    {
+        d.Human.Teleport(room.W(standLocal));
+        Look(room.W(lookLocal));
+        await Task.Delay(400);
+        var dir = Path.GetFullPath("Docs/Claude_Capturas/Escape/Cooperativo");
+        Directory.CreateDirectory(dir);
+        var gameView = System.Type.GetType("UnityEditor.GameView,UnityEditor");
+        if (gameView != null) EditorWindow.FocusWindowIfItsOpen(gameView);
+        ScreenCapture.CaptureScreenshot(Path.Combine(dir, name + ".png"), 1);
+        await Task.Delay(500);
+    }
+
+    public static async Task<string[]> Run()
+    {
+        var lines = new List<string>();
+        d = null;
+        for (int i = 0; i < 60 && d == null; i++) { d = Object.FindAnyObjectByType<EscapeDirector>(); if (d == null || d.Rooms == null) { d = null; await Task.Delay(200); } }
+        if (d == null || !Application.isPlaying) return new[] { "FAIL escena SalaDeEscape no está en Play" };
+        if (d.State != EscapeDirector.Phase.Lobby) return new[] { "FAIL la partida ya empezó (reinicia Play)" };
+
+        d.AutoHuman = false;
+        d.AssistScale = 1f;
+        Time.timeScale = 3f;
+        d.StartGame(4);
+        if (d.Human.GetComponent<EscapeBot>() == null) d.Human.gameObject.AddComponent<EscapeBot>();   // only moves the player while AutoHuman is on
+        int me = d.SeatOf(d.Human);
+        lines.Add("Salas: " + string.Join(", ", d.Rooms.Select(r => r.GetType().Name)));
+
+        // ---- A: stations handed out
+        foreach (var r in d.Rooms)
+        {
+            var owners = r.Stations.Select(s => s.Owner).Distinct().Count();
+            int expect = Mathf.Min(d.Actors.Count, r.Stations.Count);
+            lines.Add($"{P(owners == expect && r.Stations.All(s => s.Owner >= 0))} Reparto {r.Title}: {r.Stations.Count} puestos entre {owners} jugadores (tuyos {r.Stations.Count(s => s.Owner == me)}){(r.LocalBlind ? " · TÚ NO VES LAS PISTAS" : "")}");
+        }
+        await Until(() => d.Running, 10f);
+
+        for (int i = 0; i < d.Rooms.Length - 1; i++)
+        {
+            var room = d.Rooms[i];
+            if (!await Until(() => d.ActiveRoomIndex == i && d.LockRoom < 0, 30f)) { lines.Add($"FAIL no se llegó a la sala {i + 1}"); break; }
+            d.Human.Teleport(room.Entry);
+            var mine = room.Stations.Where(s => s.Owner == me).ToList();
+
+            // B: asking a bot (first room): E on its station → it comes and uses it.
+            if (i == 0)
+            {
+                var s = room.Stations.FirstOrDefault(x => x.Owner != me && x.CanUse(d.ActorOfSeat(x.Owner)));
+                if (s != null)
+                {
+                    var owner = d.ActorOfSeat(s.Owner);
+                    int before = owner.Actions;
+                    bool refused = !s.Mine(d.Human);
+                    d.AskFor(d.Human, s);
+                    bool done = await Until(() => owner.Actions > before, 12f);
+                    lines.Add($"{P(refused && done)} Pedir ayuda: el puesto «{s.prompt}» es de {owner.DisplayName}; tú no puedes usarlo y al pedírselo lo usa ({owner.Actions - before} acción)");
+                    await Shot("01_Pedir_ayuda", new Vector3(-3.5f, 0, 5.5f), new Vector3(-5.2f, 1.4f, 9.6f), room);
+                }
+            }
+
+            // C: bots alone (fast helpers) cannot finish rooms where the player has a needed job.
+            d.AssistScale = .02f;
+            if (room is RoomBraziers || (room is RoomLibrary && room.LocalBlind))
+            {
+                bool solvedAlone = await Until(() => room.Solved, 30f);
+                lines.Add($"{P(!solvedAlone)} {room.Title}: sin ti el equipo no puede ({(solvedAlone ? "¡se resolvió sola!" : "sigue cerrada tras 30 s")})");
+                bool told = d.Speech.Contains("Te toca") || room.LocalBlind;
+                lines.Add($"{P(told)} Los compañeros te avisan / te dictan: «{System.Text.RegularExpressions.Regex.Replace(d.Speech, "<.*?>", "").Replace("\n", " | ")}»");
+                if (room is RoomBraziers) await Shot("02_Antorchas_tu_puesto", new Vector3(0, 0, -6f), new Vector3(0, 1f, 2f), room);
+                if (room is RoomLibrary)
+                {
+                    await Shot("03_Biblioteca_ciego", new Vector3(-3.2f, 0, 6.5f), new Vector3(-3.2f, 1.6f, 10.5f), room);
+                    lines.Add($"{P(room.LocalBlind)} Biblioteca: tienes el teclado y ves los libros apagados; te leen las cifras");
+                    // The player types what teammates read aloud (here: the right code).
+                    d.NetSubmit(room, ((RoomLibrary)room).Code, d.Human);
+                }
+            }
+            if (!room.Solved)
+            {
+                d.AutoHuman = true;   // the "player" does their part
+                bool ok = await Until(() => room.Solved, 150f);
+                d.AutoHuman = false;
+                lines.Add($"{P(ok)} {room.Title} resuelta con todo el equipo");
+                if (!ok) { lines.Add("   Objetivo: " + room.Objective); break; }
+            }
+
+            // D: team lock — the door waits for the player.
+            d.Human.Teleport(room.Entry);
+            await Game(8f);
+            bool waiting = d.LockRoom == i && d.ActiveRoomIndex == i;
+            lines.Add($"{P(waiting)} Cerrojo: sala {i + 1} superada pero la puerta espera ({d.LockCount}/{d.Actors.Count} en el círculo)");
+            if (i == 0) await Shot("04_Cerrojo", new Vector3(0, 0, 2.5f), new Vector3(0, .3f, 8f), room);
+            d.Human.Teleport(d.LockCenter(room) + new Vector3(0, .1f, -1.2f));
+            bool opened = await Until(() => d.ActiveRoomIndex == i + 1, 8f);
+            lines.Add($"{P(opened)} Cerrojo abierto al entrar tú en el círculo");
+            if (!opened) break;
+        }
+        // Final portal: everybody must step into the circle.
+        if (d.ActiveRoomIndex == d.Rooms.Length - 1)
+        {
+            d.AutoHuman = true;
+            bool won = await Until(() => d.State == EscapeDirector.Phase.Won, 200f);
+            lines.Add($"{P(won)} Torre completada ({d.Elapsed:0} s de juego)");
+        }
+        Time.timeScale = 1f;
+        d.AutoHuman = false;
+        lines.Add("INFO Acciones: " + string.Join(", ", d.Actors.Select(a => $"{a.DisplayName} {a.Actions}")));
+        Directory.CreateDirectory("Docs/Claude_Pruebas");
+        File.WriteAllLines("Docs/Claude_Pruebas/Escape_Cooperativo.txt", lines);
+        return lines.ToArray();
+    }
+}

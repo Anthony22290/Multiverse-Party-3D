@@ -16,9 +16,13 @@ public sealed class PartyMember
     public bool Bot = true;
     public PlayerRef Owner = PlayerRef.None;
     public int Score;
+    /// <summary>2026-11-21 · puntos que ganó en el último minijuego (por puesto: nº de jugadores − puesto).</summary>
+    public int LastPoints;
     public int Vote = -1;
     public int Character;
     public int ColorIndex;
+    /// <summary>2026-11-21 · traje del vestuario (CharacterLook.Encode). "" = bot o sin traje: se viste al azar.</summary>
+    public string Outfit = "";
     public Vector3 Pose;
     public float Yaw;
     public bool Moving;
@@ -32,7 +36,7 @@ public sealed class PartyMember
     public int Ping = -1;
     // 2026-11-21 · reconnection (host only, not replicated): who played this slot before a bot took it, and who is
     // waiting to get it back when the current minigame ends.
-    [NonSerialized] public string Id = "", LeftId = "", LeftName = "", PendingName = "", PendingId = "";
+    [NonSerialized] public string Id = "", LeftId = "", LeftName = "", PendingName = "", PendingId = "", LeftOutfit = "", PendingOutfit = "";
     [NonSerialized] public int LeftCharacter, LeftColor, PendingCharacter, PendingColor;
     [NonSerialized] public PlayerRef Reserved = PlayerRef.None;
     [NonSerialized] public float BotVoteAt;
@@ -59,7 +63,8 @@ public sealed class PartyRoster
 public sealed class MultiverseParty : MonoBehaviour
 {
     public static MultiverseParty Instance { get; private set; }
-    public const int DefaultWinScore = 5, MinGoal = 1, MaxGoal = 15, MaxPlaylist = 20, MinSize = 4, MaxSize = 6;
+    public const int DefaultWinScore = 20, MinGoal = 3, MaxGoal = 100,   // 2026-11-25: por defecto 20 (antes 15), hasta 100
+                      MaxPlaylist = 20, MinSize = 4, MaxSize = 6;
     /// <summary>Points needed to be champion in the current match (chosen in the main menu; 5 by default).</summary>
     public static int WinScore => Instance != null ? Instance.Goal : ChosenGoal;
 
@@ -67,6 +72,9 @@ public sealed class MultiverseParty : MonoBehaviour
     // (no voting; the list loops if nobody has won yet) and how many points win. Empty list = normal voting.
     public static readonly List<int> ChosenPlaylist = new List<int>();
     public static int ChosenGoal = DefaultWinScore;
+    /// <summary>2026-11-27 · Juegos en equipo: 0 = no, 1 = sí (1 de cada 3 rondas), 2 = solo equipos. Se guarda.</summary>
+    public static int ChosenTeamMode { get => Mathf.Clamp(PlayerPrefs.GetInt("Multiverse_Equipos", 1), 0, 2); set { PlayerPrefs.SetInt("Multiverse_Equipos", Mathf.Clamp(value, 0, 2)); PlayerPrefs.Save(); } }
+    public static readonly string[] TeamModeNames = { "NO", "SÍ", "SOLO" };
     public static bool CustomChoice => ChosenPlaylist.Count > 0 || ChosenGoal != DefaultWinScore;
     public const string HubScene = "MundoDeInicio", MenuScene = "MenuPrincipal";
     public const float VoteSeconds = 22f, FirstVoteSeconds = 30f, RevealSeconds = 4f, ResultSeconds = 9f, ReportTimeout = 45f;
@@ -100,7 +108,7 @@ public sealed class MultiverseParty : MonoBehaviour
     public Color ColorOf(int member) => member >= 0 && member < Members.Count ? Colors[Mathf.Clamp(Members[member].ColorIndex, 0, Colors.Length - 1)] : Color.white;
 
     public static readonly string[] ChatPhrases = { "¡Hola!", "¡Vota esta!", "¡Esa no!", "¡Buena suerte!", "¡Te voy a ganar!", "¡Jajaja!", "¡GG!", "¡Ups!" };
-    public static readonly string[] EmoteNames = { "Saludar", "Saltar", "Burla", "Desmayo" };
+    public static readonly string[] EmoteNames = { "Saludar", "Saltar", "Burla", "Desmayo", "Bailar" };
 
     public static string Clean(string value)
     {
@@ -128,6 +136,11 @@ public sealed class MultiverseParty : MonoBehaviour
     public string RoomCode { get; private set; } = "";
     public int TargetSize = MinSize;
     public int Goal = DefaultWinScore;
+    public int TeamMode = 1;
+    /// <summary>Equipo de cada miembro en el juego de equipo actual (0 = ROJO, 1 = AZUL).</summary>
+    public int[] Teams = new int[0];
+    /// <summary>2026-11-29 · Los 5 últimos minijuegos jugados (el primero, el más reciente): la votación los evita.</summary>
+    public readonly List<int> RecentGames = new List<int>();
     public readonly List<int> Playlist = new List<int>();
     public int PlayIndex;   // next position in Playlist (host)
     public bool UsesPlaylist => Playlist.Count > 0;
@@ -178,8 +191,10 @@ public sealed class MultiverseParty : MonoBehaviour
         DontDestroyOnLoad(go);
         Instance = go.AddComponent<MultiverseParty>();
         Instance.Goal = Mathf.Clamp(ChosenGoal, MinGoal, MaxGoal);
-        Instance.Playlist.AddRange(ChosenPlaylist.Where(g => g >= 0 && g < PartyGames.Count).Take(MaxPlaylist));
+        Instance.TeamMode = ChosenTeamMode;
+        Instance.Playlist.AddRange(ChosenPlaylist.Where(g => g >= 0 && g < PartyGames.Count && !PartyGames.Hidden(g)).Take(MaxPlaylist));
         Instance.gameObject.AddComponent<MultiversePartyOverlay>();
+        Instance.gameObject.AddComponent<PartyChat>();
         return Instance;
     }
 
@@ -188,7 +203,7 @@ public sealed class MultiverseParty : MonoBehaviour
     {
         var p = Create();
         p.Online = false; p.IsHost = true; p.TargetSize = Mathf.Clamp(size, MinSize, MaxSize);
-        p.Members.Add(new PartyMember { Name = SavedName, Bot = false, Character = SavedCharacter, ColorIndex = SavedColor });
+        p.Members.Add(new PartyMember { Name = SavedName, Bot = false, Character = SavedCharacter, ColorIndex = SavedColor, Outfit = PartyOutfit.LocalCode });
         p.FillBots();
         p.LocalIndex = 0;
         p.BeginVoting();
@@ -254,7 +269,7 @@ public sealed class MultiverseParty : MonoBehaviour
             }
             if (host)
             {
-                p.Members.Add(new PartyMember { Name = SavedName, Bot = false, Owner = runner.LocalPlayer, Character = SavedCharacter, ColorIndex = SavedColor, Id = SessionId });
+                p.Members.Add(new PartyMember { Name = SavedName, Bot = false, Owner = runner.LocalPlayer, Character = SavedCharacter, ColorIndex = SavedColor, Id = SessionId, Outfit = PartyOutfit.LocalCode });
                 p.LocalIndex = 0;
                 var prefab = Resources.Load<NetworkObject>("MultiversePartyNet");
                 if (prefab == null) throw new InvalidOperationException("Falta el prefab MultiversePartyNet (menú Multiverse/Preparar Partida en línea).");
@@ -318,9 +333,10 @@ public sealed class MultiverseParty : MonoBehaviour
             if (!m.Bot && m.Owner == player)
             {
                 string old = m.Name;
-                m.LeftId = m.Id; m.LeftName = old; m.LeftCharacter = m.Character; m.LeftColor = m.ColorIndex;
-                m.Bot = true; m.Owner = PlayerRef.None; m.Id = ""; m.Name = FreeBotName();
-                Toast(Phase == PartyPhase.Lobby ? old + " salió" : old + " salió · lo sustituye " + m.Name + " hasta que vuelva");
+                m.LeftId = m.Id; m.LeftName = old; m.LeftCharacter = m.Character; m.LeftColor = m.ColorIndex; m.LeftOutfit = m.Outfit;
+                m.Bot = true; m.Owner = PlayerRef.None; m.Id = ""; m.Outfit = ""; m.Name = FreeBotName();
+                if (kickedNow) { m.LeftId = ""; m.LeftName = ""; }
+                Toast(kickedNow ? old + " fue expulsado por el anfitrión" : Phase == PartyPhase.Lobby ? old + " salió" : old + " salió · lo sustituye " + m.Name + " hasta que vuelva");
             }
         }
         if (Phase == PartyPhase.Lobby) Members.RemoveAll(m => m.Bot);
@@ -336,14 +352,22 @@ public sealed class MultiverseParty : MonoBehaviour
     {
         Net = net;
         if (Runner != null) Runner.MakeDontDestroyOnLoad(net.gameObject);
-        if (!IsHost) net.RPC_Join(SavedName, (sbyte)SavedCharacter, (sbyte)SavedColor, SessionId);
+        if (!IsHost) net.RPC_Join(SavedName, (sbyte)SavedCharacter, (sbyte)SavedColor, SessionId, PartyOutfit.LocalCode ?? "");
     }
 
-    public void HostJoin(PlayerRef player, string name, int character, int color, string id = "")
+    public void HostJoin(PlayerRef player, string name, int character, int color, string id = "", string outfit = "")
     {
         if (!IsHost) return;
-        name = Clean(name); id = id ?? "";
+        name = Clean(name); id = id ?? ""; outfit = (outfit ?? "").Length <= 64 ? outfit ?? "" : "";
         if (Members.Any(m => (!m.Bot && m.Owner == player) || m.Reserved == player)) return;
+        // 2026-11-21 · expulsado: no puede volver a esta sala (ni con la misma copia del juego ni con el mismo nombre).
+        if ((id.Length > 0 && bannedIds.Contains(id)) || bannedNames.Contains(name.ToLowerInvariant()))
+        {
+            Toast(name + " intentó volver, pero fue expulsado");
+            try { if (Net != null) Net.RPC_Kicked(player); } catch (Exception) { }
+            DisconnectLater(player);
+            return;
+        }
 
         // 2026-11-21 · the same copy of the game is back while its old connection has not timed out yet: drop the old one.
         var ghost = id.Length > 0 ? Members.FirstOrDefault(m => !m.Bot && m.Id == id && m.Owner != player && m.Owner != Runner.LocalPlayer) : null;
@@ -373,6 +397,7 @@ public sealed class MultiverseParty : MonoBehaviour
         slot.PendingName = name; slot.PendingId = id;
         slot.PendingCharacter = Mathf.Clamp(character, 0, PartyGames.Characters.Length - 1);
         slot.PendingColor = Mathf.Clamp(color, 0, Colors.Length - 1);
+        slot.PendingOutfit = outfit;
         slot.Reserved = player;
         if (Phase == PartyPhase.Playing)
         {   // A minigame is running: changing a bot into a person now would break it. The seat waits for its end.
@@ -388,7 +413,7 @@ public sealed class MultiverseParty : MonoBehaviour
         var player = slot.Reserved; slot.Reserved = PlayerRef.None;
         if (player == PlayerRef.None || Runner == null || !Runner.ActivePlayers.Contains(player)) { slot.PendingId = ""; return; }
         slot.Bot = false; slot.Owner = player; slot.Name = slot.PendingName; slot.Id = slot.PendingId; slot.Vote = -1;
-        slot.Character = slot.PendingCharacter; slot.ColorIndex = slot.PendingColor;
+        slot.Character = slot.PendingCharacter; slot.ColorIndex = slot.PendingColor; slot.Outfit = slot.PendingOutfit ?? "";
         if (back) { slot.LeftId = ""; slot.LeftName = ""; }
         ResolveColors(slot);
         Toast(slot.Name + (back ? " volvió a la partida" : " se unió a la sala"));
@@ -428,8 +453,8 @@ public sealed class MultiverseParty : MonoBehaviour
         {
             var m = Members[i];
             m.Name = net.Names[i].ToString(); m.Owner = net.Owners[i]; m.Bot = m.Owner == PlayerRef.None;
-            m.Score = net.Scores[i]; m.Vote = net.Votes[i]; m.Character = net.Characters[i]; m.ColorIndex = net.ColorIdx[i];
-            for (int g = 0; g < PartyGames.Count; g++) m.Wins[g] = net.Wins[i * PartyGames.Count + g];
+            m.Score = net.Scores[i]; m.LastPoints = net.LastPoints[i]; m.Vote = net.Votes[i]; m.Character = net.Characters[i]; m.ColorIndex = net.ColorIdx[i]; m.Outfit = net.Outfits[i].ToString();
+            for (int g = 0; g < PartyGames.Count && i * PartyGames.Count + g < net.Wins.Length; g++) m.Wins[g] = net.Wins[i * PartyGames.Count + g];
             m.Pushes = net.Pushes[i]; m.Pushed = net.Pusheds[i]; m.Emotes = net.EmoteCounts[i]; m.VoteHits = net.VoteHits[i]; m.Chats = net.ChatCounts[i];
             m.EmoteId = net.EmoteIds[i]; m.EmoteSeq = net.EmoteSeqs[i]; m.ChatId = net.ChatIds[i]; m.ChatSeq = net.ChatSeqs[i];
             m.PushSeq = net.PushSeqs[i]; m.PushDir = net.PushDirs[i]; m.Ping = net.Pings[i];
@@ -455,11 +480,12 @@ public sealed class MultiverseParty : MonoBehaviour
             bool has = i < Members.Count; var m = has ? Members[i] : null;
             net.Names.Set(i, has ? m.Name : "");
             net.Owners.Set(i, has ? m.Owner : PlayerRef.None);
-            net.Scores.Set(i, has ? m.Score : 0);
+            net.Scores.Set(i, has ? m.Score : 0); net.LastPoints.Set(i, has ? m.LastPoints : 0);
             net.Votes.Set(i, has ? m.Vote : -1);
             net.Characters.Set(i, has ? m.Character : 0);
             net.ColorIdx.Set(i, has ? m.ColorIndex : 0);
-            for (int g = 0; g < PartyGames.Count; g++) net.Wins.Set(i * PartyGames.Count + g, has ? m.Wins[g] : 0);
+            net.Outfits.Set(i, has ? (m.Outfit ?? "") : "");
+            for (int g = 0; g < PartyGames.Count && i * PartyGames.Count + g < net.Wins.Length; g++) net.Wins.Set(i * PartyGames.Count + g, has ? m.Wins[g] : 0);   // 2026-12-03 · nunca desbordar (antes rompía el envío de la fase)
             net.Pushes.Set(i, has ? m.Pushes : 0); net.Pusheds.Set(i, has ? m.Pushed : 0); net.EmoteCounts.Set(i, has ? m.Emotes : 0);
             net.VoteHits.Set(i, has ? m.VoteHits : 0); net.ChatCounts.Set(i, has ? m.Chats : 0);
             net.EmoteIds.Set(i, has ? m.EmoteId : 0); net.EmoteSeqs.Set(i, has ? m.EmoteSeq : 0);
@@ -575,8 +601,8 @@ public sealed class MultiverseParty : MonoBehaviour
     public void NewMatch()
     {
         if (!IsAuthority || Phase != PartyPhase.Champion) return;
-        foreach (var m in Members) { m.Score = 0; m.ResetStats(); }
-        LastWinner = -1; ResultText = ""; LastGame = -1; PlayIndex = 0;
+        foreach (var m in Members) { m.Score = 0; m.LastPoints = 0; m.ResetStats(); }
+        LastWinner = -1; ResultText = ""; LastGame = -1; PlayIndex = 0; RecentGames.Clear();
         BeginVoting();
     }
 
@@ -620,6 +646,77 @@ public sealed class MultiverseParty : MonoBehaviour
 
     public static bool Reported => Instance != null && Instance.reported;
 
+    // =====================================================================
+    // 2026-11-21 · Puntos por puesto. Cada minijuego manda el puesto de cada jugador (1 = primero; los empatados
+    // comparten puesto, como 1-1-3-4) antes de PartyLink.Finish. Puntos = jugadores − puesto: con 4 jugadores
+    // 3·2·1·0, con 5 jugadores 4·3·2·1·0 y con 6, 5·4·3·2·1·0. Dos primeros empatados se llevan 3 cada uno y el
+    // siguiente es tercero (1 punto).
+    // =====================================================================
+    Dictionary<int, int> pendingPlaces; int pendingPlacesRound = -1;
+
+    /// <summary>Places of this minigame by roster slot (1 = best; same number = tie; 0 or less = no place).</summary>
+    public static void SetPlaces(int[] placeBySlot)
+    {
+        var p = Instance; if (p == null || placeBySlot == null) return;
+        var roster = p.Roster(); var map = new Dictionary<int, int>();
+        for (int s = 0; s < placeBySlot.Length; s++)
+        {
+            int member = PartyLink.Active ? PartyLink.MemberOfSlot(s) : (s < roster.Count ? roster.Members[s] : -1);
+            if (member >= 0 && member < p.Members.Count && placeBySlot[s] > 0) map[member] = placeBySlot[s];
+        }
+        p.pendingPlaces = map; p.pendingPlacesRound = p.Round;
+        Debug.Log("MultiverseParty: puestos " + string.Join(", ", map.Select(kv => p.Members[kv.Key].Name + " " + kv.Value + "º")));
+    }
+
+    public static int PointsFor(int place, int players) => place <= 0 ? 0 : Mathf.Max(0, players - place);
+
+    // =====================================================================
+    // 2026-11-27 · Juegos en equipo dentro de la fiesta
+    // =====================================================================
+    public bool TeamsAllowed => !Online && TeamMode > 0 && Members.Count >= 4;
+    Dictionary<int, int> pendingTeamPoints; int pendingTeamRound = -1; string pendingTeamText;
+    int lastTeamWinner = -1, lastTeamRound = -1; int[] lastTeamMvps = new int[0];
+
+    /// <summary>Equipos equilibrados: ordenados por puntos, en zigzag (1º ROJO, 2º y 3º AZUL, 4º y 5º ROJO…). Si sois impares,
+    /// el último va al equipo con menos puntos.</summary>
+    public void AssignTeams()
+    {
+        int n = Members.Count; Teams = new int[n];
+        var order = Enumerable.Range(0, n).OrderByDescending(i => Members[i].Score).ThenBy(_ => UnityEngine.Random.value).ToList();
+        int even = n - n % 2; int[] sum = new int[2];
+        for (int k = 0; k < even; k++) { int t = k % 4 == 0 || k % 4 == 3 ? 0 : 1; Teams[order[k]] = t; sum[t] += Members[order[k]].Score; }
+        if (n % 2 == 1) Teams[order[n - 1]] = sum[0] <= sum[1] ? 0 : 1;
+    }
+
+    public static int TeamOfMember(int member)
+    {
+        var p = Instance; if (p == null || member < 0) return -1;
+        if (p.Teams == null || p.Teams.Length != p.Members.Count) p.AssignTeams();
+        return member < p.Teams.Length ? p.Teams[member] : -1;
+    }
+
+    /// <summary>Puntos de un juego en equipo (por miembro): cada ganador 2 (4 jugadores), 3 (5-6) o 4 (7-8); empate 1 (o 2 con 7-8);
+    /// los que pierden 0, salvo su mejor jugador, que se lleva 1.</summary>
+    public static void SetTeamResult(int winnerTeam, int mvpRed, int mvpBlue, string gameTitle)
+    {
+        var p = Instance; if (p == null) return;
+        int n = p.Members.Count;
+        int win = n <= 4 ? 2 : n <= 6 ? 3 : 4, draw = n <= 6 ? 1 : 2;
+        var map = new Dictionary<int, int>();
+        for (int i = 0; i < n; i++) { int t = TeamOfMember(i); map[i] = winnerTeam < 0 ? draw : t == winnerTeam ? win : 0; }
+        int mvpLoser = winnerTeam == 0 ? mvpBlue : winnerTeam == 1 ? mvpRed : -1;
+        if (mvpLoser >= 0 && mvpLoser < n) map[mvpLoser] += 1;
+        p.pendingTeamPoints = map; p.pendingTeamRound = p.Round;
+        p.lastTeamWinner = winnerTeam; p.lastTeamRound = p.Round; p.lastTeamMvps = new[] { mvpRed, mvpBlue };
+        string[] names = { "ROJO", "AZUL" };
+        string Of(int t) => string.Join(", ", Enumerable.Range(0, n).Where(i => TeamOfMember(i) == t).Select(i => p.Members[i].Name));
+        p.pendingTeamText = winnerTeam < 0
+            ? "¡Empate en " + gameTitle + "! Todos +" + draw
+            : "¡Gana el equipo " + names[winnerTeam] + " en " + gameTitle + "! " + Of(winnerTeam) + " +" + win + " cada uno"
+              + (mvpLoser >= 0 && mvpLoser < n ? " · mejor del " + names[1 - winnerTeam] + ": " + p.Members[mvpLoser].Name + " +1" : "");
+        Debug.Log("MultiverseParty: equipos " + p.pendingTeamText);
+    }
+
     public void RegisterReport(int member, int round, bool claimed, int winner)
     {
         if (!IsAuthority || round != Round || Phase != PartyPhase.Playing) return;
@@ -637,6 +734,108 @@ public sealed class MultiverseParty : MonoBehaviour
         if (leaving) return;
         if (IsAuthority) Simulate();
         Follow();
+        TrackProfile();
+    }
+
+    // =====================================================================
+    // 2026-11-21 · Perfil: experiencia, monedas y estadísticas de este equipo
+    // =====================================================================
+    int profileRound = -1; bool profileChampion;
+
+    void TrackProfile()
+    {
+        if (devDirect || !Seated || Local == null) return;
+        if (Phase == PartyPhase.Results && profileRound != Round && LastGame >= 0)
+        {
+            profileRound = Round;
+            PartyProfile.OnMinigame(LastGame, LastWinner == LocalIndex || (Local.LastPoints > 0 && Local.LastPoints >= Members.Max(m => m.LastPoints)));
+            // 2026-11-29 · estadísticas de los juegos en equipo (logros «Gran equipo», «Estrella del equipo»…)
+            if (PartyGames.IsTeam(LastGame) && lastTeamRound == Round)
+                PartyProfile.OnTeamGame(lastTeamWinner >= 0 && TeamOfMember(LocalIndex) == lastTeamWinner, System.Array.IndexOf(lastTeamMvps, LocalIndex) >= 0);
+        }
+        if (Phase == PartyPhase.Champion && !profileChampion)
+        {
+            profileChampion = true;
+            int rank = Enumerable.Range(0, Members.Count).Count(i => Members[i].Score > Local.Score);
+            PartyProfile.OnMatch(rank, Members.Count);
+            Toast(PartyProfile.LastReward.Split('\n')[0]);
+        }
+        if (Phase != PartyPhase.Champion) profileChampion = false;
+    }
+
+    // =====================================================================
+    // 2026-11-21 · Chat escrito, reacciones y expulsar
+    // =====================================================================
+    readonly HashSet<string> bannedIds = new HashSet<string>(), bannedNames = new HashSet<string>();
+    readonly float[] lastSay = new float[MaxSize], lastReact = new float[MaxSize];
+    bool kickedNow;
+
+    /// <summary>Envía un mensaje escrito (H). Sin conexión o como anfitrión se reparte al momento.</summary>
+    public void Say(string text)
+    {
+        text = PartyChat.CleanText(text); if (text.Length == 0) return;
+        if (IsAuthority) HostSay(LocalIndex, text); else Net?.RPC_Say(text);
+    }
+
+    public void React(int id) { if (IsAuthority) HostReact(LocalIndex, id); else Net?.RPC_React((sbyte)id); }
+
+    public void HostSay(int member, string text)
+    {
+        if (!IsAuthority || member < 0 || member >= Members.Count) return;
+        text = PartyChat.CleanText(text); if (text.Length == 0) return;
+        if (Time.unscaledTime - lastSay[member] < .6f) return;   // sin spam
+        lastSay[member] = Time.unscaledTime; Members[member].Chats++;
+        if (Online && Net != null) Net.RPC_Said((sbyte)member, text); else PartyChat.Receive(member, text);
+    }
+
+    public void HostReact(int member, int id)
+    {
+        if (!IsAuthority || member < 0 || member >= Members.Count) return;
+        if (Time.unscaledTime - lastReact[member] < .3f) return;   // sin spam de reacciones
+        lastReact[member] = Time.unscaledTime; Members[member].Emotes++;
+        id = Mathf.Clamp(id, 0, PartyChat.ReactionCount - 1);
+        if (Online && Net != null) Net.RPC_Reacted((sbyte)member, (sbyte)id); else PartyChat.ReceiveReaction(member, id);
+    }
+
+    /// <summary>Anfitrión: echa a un jugador de la sala. Su sitio pasa a un bot y no puede volver a entrar.</summary>
+    public void HostKick(int member)
+    {
+        if (!Online || !IsHost || member < 0 || member >= Members.Count) return;
+        var m = Members[member];
+        if (m.Bot || Runner == null || m.Owner == Runner.LocalPlayer) return;
+        var player = m.Owner;
+        if (m.Id.Length > 0) bannedIds.Add(m.Id);
+        bannedNames.Add(m.Name.ToLowerInvariant());
+        try { Net?.RPC_Kicked(player); } catch (Exception e) { Debug.LogWarning("MultiverseParty: " + e.Message); }
+        kickedNow = true; OnPlayerLeft(player); kickedNow = false;
+        DisconnectLater(player);
+    }
+
+    async void DisconnectLater(PlayerRef player)
+    {
+        await Task.Delay(600);   // que le llegue el aviso antes de cortar
+        try { if (Runner != null && Runner.IsRunning) Runner.Disconnect(player); } catch (Exception e) { Debug.LogWarning("MultiverseParty: " + e.Message); }
+    }
+
+    /// <summary>Cliente: el anfitrión nos expulsó.</summary>
+    public void OnKicked()
+    {
+        if (IsHost) return;
+        RejoinCode = ""; LastRoom = "";
+        LeaveToMenu("El anfitrión te ha expulsado de la sala " + RoomCode + ".");
+    }
+
+    /// <summary>Bots: reaccionan al resultado de un minijuego (el ganador presume, los demás se ríen o lloran).</summary>
+    System.Collections.IEnumerator BotReactions(int winner)
+    {
+        for (int i = 0; i < Members.Count; i++)
+        {
+            if (!Members[i].Bot || UnityEngine.Random.value > .25f) continue;   // 2026-11-25: menos reacciones de bots
+            yield return new WaitForSecondsRealtime(UnityEngine.Random.Range(.6f, 2.2f));
+            if (i >= Members.Count || !Members[i].Bot) continue;
+            int[] pool = i == winner ? new[] { 5, 7, 10, 8 } : winner >= 0 && !Members[winner].Bot ? new[] { 8, 2, 3, 4 } : new[] { 0, 2, 3, 9, 11 };
+            HostReact(i, pool[UnityEngine.Random.Range(0, pool.Length)]);
+        }
     }
 
     void Simulate()
@@ -705,25 +904,66 @@ public sealed class MultiverseParty : MonoBehaviour
             foreach (var r in source)
                 if (r.winner >= 0 && r.winner < Members.Count && (Members[r.winner].Bot || r.winner == r.member)) { winner = r.winner; break; }
         }
-        LastWinner = winner; LastGame = Selected;
+        LastGame = Selected;
+        if (Selected >= 0) { RecentGames.Remove(Selected); RecentGames.Insert(0, Selected); while (RecentGames.Count > 5) RecentGames.RemoveAt(RecentGames.Count - 1); }
         string game = Selected >= 0 ? PartyGames.All[Selected].Title : "";
-        if (winner >= 0)
+        // 2026-11-21: points by place (see SetPlaces). Without places from the minigame, only the winner scores.
+        int n = Members.Count;
+        var teamPts = pendingTeamRound == Round ? pendingTeamPoints : null; pendingTeamPoints = null;
+        var places = pendingPlacesRound == Round && pendingPlaces != null && pendingPlaces.Count > 0 ? pendingPlaces : null;
+        if (places == null) { places = new Dictionary<int, int>(); if (winner >= 0) places[winner] = 1; }
+        pendingPlaces = null;
+        for (int i = 0; i < n; i++)
         {
-            Members[winner].Score = Mathf.Min(Goal, Members[winner].Score + 1);
-            if (Selected >= 0 && Selected < PartyGames.Count) Members[winner].Wins[Selected]++;
-            ResultText = Members[winner].Score >= Goal ? "¡" + Members[winner].Name + " llega a " + Goal + (Goal == 1 ? " punto!" : " puntos!") : Members[winner].Name + " gana " + game + " · +1 punto";
+            int pts = teamPts != null ? (teamPts.TryGetValue(i, out int tp) ? tp : 0) : places.TryGetValue(i, out int place) ? PointsFor(place, n) : 0;
+            Members[i].LastPoints = pts; Members[i].Score += pts;
         }
-        else ResultText = "Nadie gana " + game + " · sin puntos esta ronda";
+        int top = Members.Max(m => m.LastPoints);
+        var firsts = top > 0 ? Enumerable.Range(0, n).Where(i => Members[i].LastPoints == top).ToList() : new List<int>();
+        if (winner < 0 || !firsts.Contains(winner)) winner = firsts.Count > 0 ? firsts[0] : -1;
+        LastWinner = winner;
+        foreach (int f in firsts) if (Selected >= 0 && Selected < PartyGames.Count) Members[f].Wins[Selected]++;
+        if (firsts.Count == 0) ResultText = "Nadie puntúa en " + game;
+        else
+        {
+            var parts = Enumerable.Range(0, n).Where(i => Members[i].LastPoints > 0).OrderByDescending(i => Members[i].LastPoints).Select(i => Members[i].Name + " +" + Members[i].LastPoints);
+            ResultText = (firsts.Count > 1 ? "¡Empate en " + game + "! " : Members[winner].Name + " gana " + game + " · ") + string.Join(" · ", parts);
+            int champ = Enumerable.Range(0, n).OrderByDescending(i => Members[i].Score).First();
+            if (Members[champ].Score >= Goal) ResultText += "\n¡" + Members[champ].Name + " llega a " + Goal + " puntos!";
+        }
+        if (teamPts != null && !string.IsNullOrEmpty(pendingTeamText))
+        {
+            ResultText = pendingTeamText;
+            int champ = Enumerable.Range(0, n).OrderByDescending(i => Members[i].Score).First();
+            if (Members[champ].Score >= Goal) ResultText += "\n¡" + Members[champ].Name + " llega a " + Goal + " puntos!";
+        }
         Phase = PartyPhase.Results; phaseEnds = Time.unscaledTime + ResultSeconds;
         reports.Clear(); firstReportAt = -1;
+        StartCoroutine(BotReactions(winner));
         Changed?.Invoke();
     }
 
     void BeginVoting()
     {
         if (UsesPlaylist) { BeginPlaylistGame(); return; }
-        var pool = Enumerable.Range(0, PartyGames.Count).Where(g => g != LastGame).OrderBy(_ => UnityEngine.Random.value).ToList();
-        for (int i = 0; i < 3; i++) Choices[i] = pool[i % pool.Count];
+        BeginVotingPool();
+    }
+
+    void BeginVotingPool()
+    {
+        // 2026-11-27 · juegos en equipo (solo sin conexión, 4+ jugadores): con «SÍ» la 3.ª, 6.ª, 9.ª… ronda es de equipos; con «SOLO», todas.
+        bool teamRound = TeamsAllowed && (TeamMode == 2 || (Round + 1) % 3 == 0);
+        var pool = Enumerable.Range(0, PartyGames.Count).Where(g => !(Online && PartyGames.All[g].Local) && !(!Online && PartyGames.Hidden(g)) && PartyGames.All[g].Team == teamRound).ToList();
+        if (pool.Count == 0) pool = Enumerable.Range(0, PartyGames.Count).Where(g => !PartyGames.All[g].Team && !(Online && PartyGames.All[g].Local) && !(!Online && PartyGames.Hidden(g))).ToList();   // 2026-11-25: los que aún no tienen red, solo sin conexión
+        // 2026-11-29 · más variedad: primero los que no salieron en las 5 últimas rondas (al azar), luego los demás
+        // (el más antiguo antes); de ahí se eligen 3 de TIPOS distintos (Mode: Carrera, Supervivencia, Equipos · Deporte…).
+        if (LastGame >= 0 && !RecentGames.Contains(LastGame)) RecentGames.Insert(0, LastGame);
+        var fresh = pool.Where(g => !RecentGames.Contains(g)).OrderBy(_ => UnityEngine.Random.value).ToList();
+        fresh.AddRange(pool.Where(g => RecentGames.Contains(g)).OrderBy(g => -RecentGames.IndexOf(g)));
+        var picked = new List<int>();
+        foreach (int g in fresh) if (picked.Count < 3 && !picked.Any(o => PartyGames.All[o].Mode == PartyGames.All[g].Mode)) picked.Add(g);
+        foreach (int g in fresh) if (picked.Count < 3 && !picked.Contains(g)) picked.Add(g);
+        for (int i = 0; i < 3; i++) Choices[i] = picked.Count > 0 ? picked[i % picked.Count] : 0;
         float duration = Round == 0 ? FirstVoteSeconds : VoteSeconds;
         phaseEnds = Time.unscaledTime + duration;
         foreach (var m in Members) { m.Vote = -1; m.BotVoteAt = Time.unscaledTime + UnityEngine.Random.Range(4f, duration * .7f); }
@@ -734,9 +974,11 @@ public sealed class MultiverseParty : MonoBehaviour
     /// <summary>Chosen order: no vote. The portals show this game and the next two; the chosen one opens after a short reveal.</summary>
     void BeginPlaylistGame()
     {
+        if (Online) { Playlist.RemoveAll(g => g >= 0 && g < PartyGames.Count && PartyGames.All[g].Local); if (Playlist.Count == 0) { BeginVotingPool(); return; } }   // 2026-11-25
         int n = Playlist.Count;
         for (int i = 0; i < 3; i++) Choices[i] = Playlist[(PlayIndex + i) % n];
         Selected = Playlist[PlayIndex % n]; PlayIndex++;
+        if (PartyGames.IsTeam(Selected)) AssignTeams();
         foreach (var m in Members) m.Vote = -1;
         Phase = PartyPhase.Reveal; phaseEnds = Time.unscaledTime + (Round == 0 ? 8f : 6f);
         reported = false; devDirect = false;
@@ -751,6 +993,7 @@ public sealed class MultiverseParty : MonoBehaviour
         var tied = Enumerable.Range(0, 3).Where(i => counts[i] == best).ToList();
         int pick = tied[UnityEngine.Random.Range(0, tied.Count)];
         Selected = Choices[pick];
+        if (PartyGames.IsTeam(Selected)) AssignTeams();
         foreach (var m in Members) if (m.Vote == pick) m.VoteHits++;
         Phase = PartyPhase.Reveal; phaseEnds = Time.unscaledTime + RevealSeconds;
         Changed?.Invoke();
@@ -874,7 +1117,7 @@ public sealed class MultiverseParty : MonoBehaviour
     // =====================================================================
     // End-of-match titles
     // =====================================================================
-    static readonly string[] GameTitles = { "Rey de la cubierta", "Cazazombis", "As del volante", "Hacker sigiloso", "Mente maestra", "Saltarrodillos", "Topo de oro", "Ingeniero espacial", "As del propulsor", "Rey del green", "Manos de hielo", "Rey del corral", "Repartidor estrella", "Manos rápidas", "Pies ligeros", "Picasso", "Rey de la colina", "Memoria de elefante" };
+    static readonly string[] GameTitles = { "Rey de la cubierta", "Cazazombis", "As del volante", "Hacker sigiloso", "Mente maestra", "Saltarrodillos", "Topo de oro", "Ingeniero espacial", "As del propulsor", "Rey del green", "Manos de hielo", "Rey del corral", "Repartidor estrella", "Manos rápidas", "Pies ligeros", "Picasso", "Rey de la colina", "Memoria de elefante", "Reloj suizo", "Dueño de la gravedad", "Ojo de halcón", "Tahúr", "Contorsionista", "Traceur", "Pistolero fantasma", "Amo del caos" };
 
     /// <summary>One fun title per player, from the match statistics.</summary>
     public string[] Titles()
@@ -950,11 +1193,38 @@ public sealed class MultiverseParty : MonoBehaviour
 public sealed class MultiversePartyOverlay : MonoBehaviour
 {
     Canvas canvas;
-    GameObject card, waiting, toastBox, loadingPanel;
+    GameObject card, cardDim, waiting, toastBox, loadingPanel;
+    /// <summary>2026-11-25: true mientras se ve la tarjeta de puntos al terminar un minijuego (los HUD OnGUI dejan de dibujar, iban por encima).</summary>
+    public static bool CardShown;
+    Transform overlayRoot; bool cardWasShown; float cardShownAt; AudioSource celebrationAudio;
+
+    /// <summary>2026-11-25 · Celebración al aparecer la tarjeta de puntos: sonido según tu resultado, confeti y la tarjeta entra con rebote.</summary>
+    void Celebrate()
+    {
+        var me = party.Local; int mine = me != null ? me.LastPoints : 0;
+        int top = party.Members.Count > 0 ? party.Members.Max(m => m.LastPoints) : 0;
+        bool won = mine > 0 && mine >= top;
+        string clip = won ? "round_win" : mine > 0 ? "round_points" : "round_none";
+        if (celebrationAudio == null) { celebrationAudio = gameObject.AddComponent<AudioSource>(); celebrationAudio.playOnAwake = false; celebrationAudio.spatialBlend = 0f; }
+        var c = Resources.Load<AudioClip>("PartyAudio/" + clip);
+        if (c != null) celebrationAudio.PlayOneShot(c, .8f);
+        int pieces = won ? 90 : mine > 0 ? 45 : 0;
+        Color winColor = party.LastWinner >= 0 ? party.ColorOf(party.LastWinner) : new Color(1f, .8f, .3f);
+        for (int i = 0; i < pieces; i++)
+        {
+            var go = new GameObject("Confeti", typeof(RectTransform), typeof(Image));
+            var r = go.GetComponent<RectTransform>(); r.SetParent(overlayRoot, false);
+            r.anchorMin = r.anchorMax = new Vector2(UnityEngine.Random.value, 1f); r.sizeDelta = new Vector2(UnityEngine.Random.Range(8f, 16f), UnityEngine.Random.Range(14f, 26f));
+            r.anchoredPosition = new Vector2(0, UnityEngine.Random.Range(10f, 260f));
+            var img = go.GetComponent<Image>(); img.raycastTarget = false;
+            img.color = UnityEngine.Random.value < .35f ? winColor : Color.HSVToRGB(UnityEngine.Random.value, .65f, 1f);
+            go.AddComponent<ConfettiPiece>();
+        }
+    }
     RawImage loadImage;
     Text loadTitle, loadSub, loadControls, loadTip;
     RectTransform loadFill;
-    Text cardTitle, cardBody, cardFooter, waitingText, toastText, pingText;
+    Text cardTitle, cardBody, cardFooter, waitingText, toastText, pingText, rewardText;
     GameObject pingBox, seatPanel;
     Text seatText;
     float toastUntil, nextPingText;
@@ -967,16 +1237,30 @@ public sealed class MultiversePartyOverlay : MonoBehaviour
         if (canvas != null) return;
         party = GetComponent<MultiverseParty>();
         var font = MultiverseUI.DisplayFont;
-        var root = new GameObject("Party Overlay", typeof(Canvas), typeof(CanvasScaler));
+        var root = new GameObject("Party Overlay", typeof(Canvas), typeof(CanvasScaler)); overlayRoot = root.transform;
         root.transform.SetParent(transform, false);
         canvas = root.GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 300;
         var scaler = root.GetComponent<CanvasScaler>(); scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1280, 720); scaler.matchWidthOrHeight = .5f; scaler.screenMatchMode = UnityEngine.UI.CanvasScaler.ScreenMatchMode.Expand;
 
-        card = Panel(root.transform, "Resultado de la ronda", new Vector2(.5f, .5f), Vector2.zero, new Vector2(620, 430));
-        cardTitle = Label(card.transform, 36, new Vector2(0, 165), new Vector2(580, 70));
-        cardBody = Label(card.transform, 22, new Vector2(0, -5), new Vector2(560, 260));
-        cardFooter = Label(card.transform, 17, new Vector2(0, -180), new Vector2(560, 36));
+        // 2026-11-25: fondo oscuro a pantalla completa (el resultado del minijuego seguía asomando por detrás) y tarjeta
+        // más alta con el texto que se ajusta solo: con 6 jugadores la lista de puntos se salía y la tapaba la recompensa.
+        cardDim = new GameObject("Fondo del resultado", typeof(RectTransform), typeof(Image));
+        var dr = cardDim.GetComponent<RectTransform>(); dr.SetParent(root.transform, false);
+        dr.anchorMin = Vector2.zero; dr.anchorMax = Vector2.one; dr.offsetMin = dr.offsetMax = Vector2.zero;
+        cardDim.GetComponent<Image>().color = new Color(.02f, .03f, .08f, .78f); cardDim.GetComponent<Image>().raycastTarget = false;
+        cardDim.SetActive(false);
+        card = Panel(root.transform, "Resultado de la ronda", new Vector2(.5f, .5f), Vector2.zero, new Vector2(660, 580));
+        cardTitle = Label(card.transform, 36, new Vector2(0, 240), new Vector2(620, 66));
+        cardTitle.resizeTextForBestFit = true; cardTitle.resizeTextMinSize = 20; cardTitle.resizeTextMaxSize = 36;
+        cardBody = Label(card.transform, 22, new Vector2(0, 42), new Vector2(610, 320));
+        cardBody.resizeTextForBestFit = true; cardBody.resizeTextMinSize = 12; cardBody.resizeTextMaxSize = 22;
+        cardFooter = Label(card.transform, 17, new Vector2(0, -255), new Vector2(610, 34));
+        // 2026-11-21 · experiencia y monedas ganadas (perfil), debajo de la tarjeta.
+        var reward = Panel(card.transform, "Recompensa", new Vector2(.5f, .5f), new Vector2(0, -180), new Vector2(620, 70));
+        reward.GetComponent<Image>().color = new Color(.03f, .05f, .12f, .55f);
+        rewardText = Label(reward.transform, 16, Vector2.zero, new Vector2(600, 64));
+        rewardText.resizeTextForBestFit = true; rewardText.resizeTextMinSize = 11; rewardText.resizeTextMaxSize = 16;
         card.SetActive(false);
 
         waiting = Panel(root.transform, "Esperando", new Vector2(.5f, 0), new Vector2(0, 54), new Vector2(560, 56));
@@ -1040,7 +1324,7 @@ public sealed class MultiversePartyOverlay : MonoBehaviour
             loadImage.texture = tex; loadImage.color = tex != null ? Color.white : info.Color;
             loadTitle.text = info.Title; loadTitle.color = Color.Lerp(info.Color, Color.white, .25f);
             loadSub.text = info.Tagline + "  ·  ronda " + (party != null ? party.Round : 1) + "  ·  primero a " + MultiverseParty.WinScore + " puntos";
-            loadControls.text = "<color=#FFD54A>CONTROLES</color>\n" + PartyGames.Controls[game];
+            loadControls.text = "<color=#FFD54A>CONTROLES</color>\n" + PartyGames.ControlsText(game);
             loadTip.text = "<color=#7FE7FF>CONSEJO:</color> " + PartyGames.Tip(game);
         }
         else
@@ -1086,24 +1370,30 @@ public sealed class MultiversePartyOverlay : MonoBehaviour
         bool inHub = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == MultiverseParty.HubScene;
         bool inMenu = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == MultiverseParty.MenuScene;
         bool results = party.Phase == PartyPhase.Results && !inHub && !inMenu && party.Countdown < MultiverseParty.ResultSeconds - 3.2f && !party.Loading;
-        card.SetActive(results);
+        card.SetActive(results); if (cardDim != null && cardDim.activeSelf != results) cardDim.SetActive(results); CardShown = results;
+        if (results && !cardWasShown) { cardShownAt = Time.unscaledTime; Celebrate(); }
+        cardWasShown = results;
+        if (results) { float k = Mathf.Clamp01((Time.unscaledTime - cardShownAt) / .35f); float pop = k >= 1f ? 1f : .8f + .2f * k + Mathf.Sin(k * Mathf.PI) * .08f; card.transform.localScale = Vector3.one * pop; }
         if (results)
         {
             int w = party.LastWinner;
-            cardTitle.text = w < 0 ? "SIN GANADOR" : w == party.LocalIndex ? "¡GANASTE LA RONDA!" : "¡" + party.Members[w].Name.ToUpperInvariant() + " GANA!";
+            int topPts = party.Members.Max(m => m.LastPoints); bool tie = topPts > 0 && party.Members.Count(m => m.LastPoints == topPts) > 1;
+            cardTitle.text = w < 0 ? "SIN GANADOR" : tie ? (party.Local != null && party.Local.LastPoints == topPts ? "¡EMPATE! ¡ERES DE LOS PRIMEROS!" : "¡EMPATE EN EL PRIMER PUESTO!") : w == party.LocalIndex ? "¡GANASTE LA RONDA!" : "¡" + party.Members[w].Name.ToUpperInvariant() + " GANA!";
             cardTitle.color = w >= 0 ? party.ColorOf(w) : new Color(1f, .8f, .4f);
             var sb = new System.Text.StringBuilder();
             sb.Append("<size=18>").Append(party.ResultText).Append("</size>\n\n");
             foreach (int i in Enumerable.Range(0, party.Members.Count).OrderByDescending(i => party.Members[i].Score))
             {
                 var m = party.Members[i];
-                string dots = new string('●', Mathf.Min(m.Score, MultiverseParty.WinScore)) + new string('○', Mathf.Max(0, MultiverseParty.WinScore - m.Score));
+                int filled = Mathf.Clamp(Mathf.RoundToInt(10f * m.Score / Mathf.Max(1, MultiverseParty.WinScore)), 0, 10);
+                string dots = new string('●', filled) + new string('○', 10 - filled) + "  " + m.Score + "/" + MultiverseParty.WinScore;
                 string color = ColorUtility.ToHtmlStringRGB(party.ColorOf(i));
                 sb.Append("<color=#").Append(color).Append(">").Append(m.Name).Append(i == party.LocalIndex ? " (tú)" : m.Bot ? " · bot" : "").Append("</color>   ")
-                  .Append(dots).Append(i == w ? "  <color=#FFD54A>+1</color>" : "").Append('\n');
+                  .Append(dots).Append(m.LastPoints > 0 ? "  <color=#FFD54A>+" + m.LastPoints + "</color>" : "  <color=#8890A8>+0</color>").Append('\n');
             }
             cardBody.text = sb.ToString();
             cardFooter.text = "Volviendo a la plaza en " + Mathf.CeilToInt(party.Countdown) + " s · primero a " + MultiverseParty.WinScore + " puntos";
+            if (rewardText != null) rewardText.text = PartyProfile.LastReward.Length > 0 ? "<color=#7FE7FF>TU RECOMPENSA</color>  " + PartyProfile.LastReward : "";
         }
         bool wait = party.Phase == PartyPhase.Playing && MultiverseParty.Reported && !inHub;
         waiting.SetActive(wait);
@@ -1144,5 +1434,19 @@ public sealed class MultiversePartyOverlay : MonoBehaviour
             pingBox.GetComponent<RectTransform>().sizeDelta = size; pingText.rectTransform.sizeDelta = size - new Vector2(16, 8);
             pingBox.GetComponent<RectTransform>().anchoredPosition = new Vector2(-112, 12 + size.y * .5f);
         }
+    }
+}
+
+/// <summary>2026-11-25 · Un trocito de confeti que cae girando y se borra solo.</summary>
+public sealed class ConfettiPiece : MonoBehaviour
+{
+    RectTransform r; float vx, vy, spin, born, sway;
+    void Start() { r = (RectTransform)transform; vx = UnityEngine.Random.Range(-60f, 60f); vy = UnityEngine.Random.Range(-260f, -160f); spin = UnityEngine.Random.Range(-360f, 360f); born = Time.unscaledTime; sway = UnityEngine.Random.value * 6f; }
+    void Update()
+    {
+        float dt = Time.unscaledDeltaTime, t = Time.unscaledTime - born;
+        r.anchoredPosition += new Vector2(vx + Mathf.Sin(t * 4f + sway) * 50f, vy) * dt;
+        r.localRotation = Quaternion.Euler(0, Mathf.Sin(t * 6f + sway) * 70f, t * spin);
+        if (t > 5.5f || r.anchoredPosition.y < -900f) Destroy(gameObject);
     }
 }

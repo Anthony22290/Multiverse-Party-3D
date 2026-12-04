@@ -14,7 +14,7 @@ public class CharacterLook : MonoBehaviour
     static readonly bool[] Optional = { true, true, true, false, true, false, false, true, true, false };
     // Disfraces que tapan toda la cabeza (el pelo se oculta) y gorros normales (el pelo grande pasa a corto).
     static readonly string[] Covering = { "Dino", "Pollo", "Casco" };
-    static readonly string[] BigHair = { "Afro", "Cresta" };
+    static readonly string[] BigHair = { "Afro", "Cresta", "Mono", "Pinchos", "Rizos" };
 
     // Celdas del atlas (fila 0 abajo): igual que CELLS en aventurero.py
     static readonly string[] Cells = { "skin", "skin_shade", "dark", "white", "hair", "primary", "secondary", "accent",
@@ -90,6 +90,21 @@ public class CharacterLook : MonoBehaviour
     public void Step(int slot, int dir) { int n = Options(slot).Count; if (n == 0) return; sel[slot] = ((sel[slot] + dir) % n + n) % n; Apply(); }
     public void StepColor(int c, int dir) { int n = ColorOptions[c].Length; colorSel[c] = ((colorSel[c] + dir) % n + n) % n; Apply(); }
 
+    /// <summary>2026-11-21 · Aleatorio solo entre las opciones que <paramref name="allowed"/> acepta (vestuario: lo que tienes comprado).</summary>
+    public void RandomizeWhere(System.Func<int, string, bool> allowed)
+    {
+        for (int s = 0; s < Slots.Length; s++)
+        {
+            var o = Options(s); var ok = new List<int>();
+            for (int i = 0; i < o.Count; i++) if (allowed(s, o[i])) ok.Add(i);
+            if (ok.Count > 0) sel[s] = ok[Random.Range(0, ok.Count)];
+        }
+        if (Random.value < .4f && allowed(2, "Ninguno")) sel[2] = 0;
+        if (Random.value < .5f && allowed(4, "Ninguno")) sel[4] = 0;
+        for (int c = 0; c < ColorSlots.Length; c++) colorSel[c] = Random.Range(0, ColorOptions[c].Length);
+        Apply();
+    }
+
     public void Randomize()
     {
         for (int s = 0; s < Slots.Length; s++) { int n = Options(s).Count; sel[s] = n == 0 ? 0 : Random.Range(0, n); }
@@ -145,12 +160,67 @@ public class CharacterLook : MonoBehaviour
     {
         if (string.IsNullOrEmpty(code)) return;
         var parts = code.Split('|');
-        if (parts.Length != 2) return;
+        if (parts.Length < 2) return;   // 2026-11-21: una tercera parte ("baile,entrada") se ignora aquí
         var a = parts[0].Split(','); var b = parts[1].Split(',');
         for (int i = 0; i < sel.Length && i < a.Length; i++) int.TryParse(a[i], out sel[i]);
         for (int i = 0; i < colorSel.Length && i < b.Length; i++) int.TryParse(b[i], out colorSel[i]);
         Apply();
     }
+    /// <summary>2026-11-21 · Por nombres ("Cabeza:Copa;…|colores"): sobrevive a que se añadan prendas nuevas.</summary>
+    public string EncodeNames()
+    {
+        var parts = new List<string>();
+        for (int s = 0; s < Slots.Length; s++) if (Options(s).Count > 0) parts.Add(Slots[s] + ":" + Current(s));
+        return string.Join(";", parts) + "|" + string.Join(",", colorSel);
+    }
+
+    public void DecodeNames(string code)
+    {
+        if (string.IsNullOrEmpty(code)) return;
+        var parts = code.Split('|');
+        foreach (var kv in parts[0].Split(';'))
+        {
+            int c = kv.IndexOf(':'); if (c < 0) continue;
+            int s = System.Array.IndexOf(Slots, kv[..c]); if (s < 0) continue;
+            int i = Options(s).IndexOf(kv[(c + 1)..]); if (i >= 0) sel[s] = i;
+        }
+        if (parts.Length > 1)
+        {
+            var b = parts[1].Split(',');
+            for (int i = 0; i < colorSel.Length && i < b.Length; i++) if (int.TryParse(b[i], out int v)) colorSel[i] = Mathf.Clamp(v, 0, ColorOptions[i].Length - 1);
+        }
+        Apply();
+    }
+
+    /// <summary>Nombre bonito de una prenda para el vestuario.</summary>
+    public static string Pretty(string option) => PrettyNames.TryGetValue(option, out var n) ? n : option;
+    static readonly Dictionary<string, string> PrettyNames = new()
+    {
+        ["Ninguno"] = "Nada", ["Afro"] = "Afro", ["Coleta"] = "Coleta", ["Corto"] = "Corto", ["Cresta"] = "Cresta", ["Largo"] = "Melena", ["Mono"] = "Moño",
+        ["Casco"] = "Casco de moto", ["Chef"] = "Gorro de chef", ["Cono"] = "Cono de obra", ["Corona"] = "Corona real", ["Dino"] = "Disfraz de dino",
+        ["Fiesta"] = "Gorrito de fiesta", ["Pollo"] = "Disfraz de pollo", ["Vaquero"] = "Sombrero vaquero", ["Copa"] = "Sombrero de copa",
+        ["Gorra"] = "Gorra", ["Gorro"] = "Gorro de lana", ["Mago"] = "Sombrero de mago", ["Vikingo"] = "Casco vikingo", ["Conejo"] = "Orejas de conejo",
+        ["Auriculares"] = "Auriculares", ["Pirata"] = "Sombrero pirata",
+        ["Bigote"] = "Bigote", ["Broma"] = "Gafas de broma", ["GafasSol"] = "Gafas de sol", ["Payaso"] = "Nariz de payaso", ["Antifaz"] = "Antifaz",
+        ["Buceo"] = "Gafas de buceo", ["Barba"] = "Barba",
+        ["Camiseta"] = "Camiseta", ["Hawaiana"] = "Camisa hawaiana", ["Heroe"] = "Superhéroe", ["Peto"] = "Peto", ["Piloto"] = "Mono de piloto",
+        ["Sudadera"] = "Sudadera", ["Traje"] = "Traje elegante", ["Marinero"] = "Marinero", ["Chaleco"] = "Chaleco",
+        ["Campeon"] = "Cinturón de campeón", ["Flotador"] = "Flotador de patito", ["Tutu"] = "Tutú", ["Rinonera"] = "Riñonera",
+        ["Pantalon"] = "Pantalón largo", ["Botas"] = "Botas", ["Chanclas"] = "Chanclas", ["Pato"] = "Patas de pato", ["Zapatillas"] = "Zapatillas",
+        ["Patines"] = "Patines", ["Alas"] = "Alas", ["Capa"] = "Capa", ["Cohete"] = "Mochila cohete", ["Mochila"] = "Mochila",
+        ["Guitarra"] = "Guitarra", ["Caparazon"] = "Caparazón", ["Baguette"] = "Baguette", ["Martillo"] = "Martillo de juguete", ["Pescado"] = "Pescado",
+        ["PolloGoma"] = "Pollo de goma", ["Helado"] = "Helado", ["Microfono"] = "Micrófono", ["Varita"] = "Varita mágica", ["Globo"] = "Globo",
+        // 2026-11-27 · 27 prendas nuevas
+        ["Pinchos"] = "Pinchos punk", ["Trenzas"] = "Trenzas", ["Rizos"] = "Rizos",
+        ["Halo"] = "Halo de ángel", ["Cuernos"] = "Cuernos", ["Bombero"] = "Casco de bombero", ["Seta"] = "Sombrero seta", ["Boina"] = "Boina", ["Navidad"] = "Gorro de Navidad",
+        ["Corazones"] = "Gafas de corazón", ["Monoculo"] = "Monóculo", ["Redondas"] = "Gafas redondas",
+        ["Futbol"] = "Camiseta de fútbol", ["Armadura"] = "Armadura", ["Bata"] = "Bata de científico", ["Ninja"] = "Traje ninja",
+        ["Herramientas"] = "Cinturón de herramientas", ["Falda"] = "Falda escocesa", ["Chandal"] = "Chándal",
+        ["Pantuflas"] = "Pantuflas de conejo", ["BotasAgua"] = "Botas de agua",
+        ["Escudo"] = "Escudo", ["Mariposa"] = "Alas de mariposa", ["Tabla"] = "Tabla de surf",
+        ["Pizza"] = "Pizza", ["Raqueta"] = "Raqueta", ["Espada"] = "Espada de juguete",
+    };
+
     public void Save() { PlayerPrefs.SetString(PrefKey, Encode()); PlayerPrefs.Save(); }
     public void Load() => Decode(PlayerPrefs.GetString(PrefKey, ""));
 

@@ -53,7 +53,7 @@ public sealed class ColinaNet : MonoBehaviour
             w.Write((sbyte)p.Member); w.Write(d.Points[p.Slot]); w.Write((short)d.KnockSeq[p.Slot]);
             d.pendingKnocks.TryGetValue(p.Slot, out var push); w.Write(push);
         }
-        w.Write((sbyte)(d.FlagOwner >= 0 ? PartyLink.MemberOfSlot(d.FlagOwner) : -1));
+        w.Write((sbyte)(d.FlagOwner >= 0 ? PartyLink.MemberOfSlot(d.FlagOwner) : d.FlagOwner));   // -1 nadie · -2 disputada
         w.Write((sbyte)(d.WinnerSlot >= 0 ? PartyLink.MemberOfSlot(d.WinnerSlot) : -1)); w.Write(d.Result ?? "");
         PartyLink.SendToAll();
     }
@@ -70,6 +70,6 @@ public sealed class ColinaNet : MonoBehaviour
             pts[s] = pt; d.ApplyKnock(s, seq, push);
         }
         int owner = r.ReadSByte(); int winner = r.ReadSByte(); string result = r.ReadString();
-        d.ApplyWorld(phase, countdown, elapsed, pts, owner >= 0 ? PartyLink.SlotOfMember(owner) : -1, winner >= 0 ? PartyLink.SlotOfMember(winner) : -1, result);
+        d.ApplyWorld(phase, countdown, elapsed, pts, owner >= 0 ? PartyLink.SlotOfMember(owner) : owner, winner >= 0 ? PartyLink.SlotOfMember(winner) : -1, result);
     }
 }

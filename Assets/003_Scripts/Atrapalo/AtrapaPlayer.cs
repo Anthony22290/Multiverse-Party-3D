@@ -43,6 +43,7 @@ public sealed class AtrapaPlayer : MonoBehaviour
                     look.colorSel[ropa] = best; look.Apply();
                 }
                 Random.state = saved;
+                PartyOutfit.Apply(look, member);   // 2026-11-21 · el traje del vestuario de cada jugador
             }
             foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
             foreach (var t in go.GetComponentsInChildren<Transform>(true)) { string n = t.name.ToLowerInvariant(); if (n.Contains("hand") && n.EndsWith("r")) { Hand = t; break; } }

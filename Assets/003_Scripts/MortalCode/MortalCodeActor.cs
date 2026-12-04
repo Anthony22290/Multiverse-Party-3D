@@ -8,6 +8,7 @@ public sealed class MortalCodeActor : MonoBehaviour
     public bool IsHuman { get; private set; }
     public string DisplayName { get; private set; }
     public bool Alive { get; private set; } = true;
+    public float DiedAt = -1f;
     public bool Protected => Time.time < protectionUntil;
     public bool ProtectorAvailable { get; private set; } = true;
     public float ProtectionRemaining => Mathf.Max(0, protectionUntil - Time.time);
@@ -28,7 +29,7 @@ public sealed class MortalCodeActor : MonoBehaviour
     string animationState;
     GameObject shield;
 
-    public void Initialize(MortalCodeDirector director, bool human, string displayName, string model, Color tint, bool puppet = false)
+    public void Initialize(MortalCodeDirector director, bool human, string displayName, string model, Color tint, bool puppet = false, int slot = -1)
     {
         Director=director; IsHuman=human; DisplayName=displayName; safe=previous=transform.position; Puppet=puppet && !human;
         if (Puppet)
@@ -48,8 +49,9 @@ public sealed class MortalCodeActor : MonoBehaviour
             if(NavMesh.SamplePosition(transform.position,out var hit,3,NavMesh.AllAreas)) Agent.Warp(hit.position);
             gameObject.AddComponent<MortalCodeBot>();
         }
-        var prefab=Resources.Load<GameObject>("PirateCharacters/Characters_"+model);
-        var visual=PirateArenaVisuals.AddModel(prefab,transform,1.75f,director.characterAtlas,false);
+        // 2026-11-21 · el Fiestero con el traje del vestuario (los piratas quedan de reserva).
+        var visual=slot>=0?PartyOutfit.SpawnForSlot(transform,1.65f,slot):null;
+        if(visual==null){var prefab=Resources.Load<GameObject>("PirateCharacters/Characters_"+model);visual=PirateArenaVisuals.AddModel(prefab,transform,1.75f,director.characterAtlas,false);}
         if(visual!=null)
         {
             foreach(var c in visual.GetComponentsInChildren<Collider>()) Destroy(c);
@@ -144,7 +146,7 @@ public sealed class MortalCodeActor : MonoBehaviour
         // Glitch-out: lightning, shards in the actor's colour and a floating tag before vanishing.
         MultiverseFX.Lightning(transform.position); MultiverseFX.Burst(Eye,tint,30,8); MultiverseFX.Ring(transform.position,3.5f,tint,.6f);
         MultiverseFX.FloatText(Eye+Vector3.up*.8f,"ELIMINADO\n"+DisplayName.ToUpperInvariant(),tint,.6f,1.8f);
-        Alive=false;
+        Alive=false; DiedAt=Time.time;   // 2026-11-21: para los puestos
         if(Agent!=null && Agent.enabled){Agent.isStopped=true;Agent.enabled=false;}
         foreach(var c in GetComponents<Collider>())c.enabled=false;
         foreach(var r in GetComponentsInChildren<Renderer>())r.enabled=false;

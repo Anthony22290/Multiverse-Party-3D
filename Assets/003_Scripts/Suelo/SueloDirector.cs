@@ -142,6 +142,21 @@ public sealed class SueloDirector : MonoBehaviour, IMoverHost
             EscapeKit.Block(root, "Roca", new Vector3(Mathf.Cos(a) * rr, LavaY + h * .5f - 1f, Mathf.Sin(a) * rr), new Vector3(2.2f, h, 2.2f), rock, .3f, false, new Vector3(0, i * 37f, 0));
         }
         EscapeKit.PointLight(root, new Vector3(0, LavaY + 2f, 0), new Color(1f, .45f, .15f), 30f, 2.5f);
+        // 2026-11-25 · Decorado: cráter de roca alrededor del lago, burbujas de lava y chispas que suben.
+        var crater = EscapeKit.Paint(new Color(.3f, .21f, .2f), .1f);
+        for (int i = 0; i < 26; i++)
+        {
+            float a = i * (360f / 26f) * Mathf.Deg2Rad, rr = 33f + (i % 2) * 2f, h = 8f + (i * 5 % 7) * 1.5f;
+            EscapeKit.Block(root, "Cráter", new Vector3(Mathf.Cos(a) * rr, LavaY + h * .5f - 1.5f, Mathf.Sin(a) * rr), new Vector3(7f, h, 4f), crater, .5f, false, new Vector3(-12f, -i * (360f / 26f) + 90f, 0));
+        }
+        var bubble = EscapeKit.Glow(new Color(1f, .55f, .1f), 1.4f);
+        var brnd = new System.Random(3);
+        for (int i = 0; i < 18; i++)
+        {
+            float a = (float)brnd.NextDouble() * Mathf.PI * 2f, rr = 14f + (float)brnd.NextDouble() * 16f;
+            EscapeKit.Shape(PrimitiveType.Sphere, root, "Burbuja de lava", new Vector3(Mathf.Cos(a) * rr, LavaY - .1f, Mathf.Sin(a) * rr), new Vector3(1.4f, .5f, 1.4f) * (.6f + (float)brnd.NextDouble()), bubble, false);
+        }
+        PartyDecor.Floaters(root, 45, Vector3.zero, 30f, LavaY, FloorY[0] + 6f, new[] { new Color(1f, .5f, .1f), new Color(1f, .8f, .3f), new Color(1f, .3f, .1f) }, .18f, 2.2f, true);
         var sun = new GameObject("Luz").AddComponent<Light>(); sun.type = LightType.Directional; sun.intensity = .9f; sun.transform.rotation = Quaternion.Euler(55f, 30f, 0); sun.shadows = LightShadows.Soft;
     }
 
@@ -191,7 +206,7 @@ public sealed class SueloDirector : MonoBehaviour, IMoverHost
     void Update()
     {
         var k = Keyboard.current;
-        if (k != null && k.escapeKey.wasPressedThisFrame) Paused = !Paused;
+        // 2026-11-21: Escape abre el menú de pausa común (PartyPauseMenu)
         if (k != null && k.rKey.wasPressedThisFrame && State == Phase.Finished && !MultiverseParty.InMatch) SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         if (!IsClient)
         {
@@ -259,6 +274,7 @@ public sealed class SueloDirector : MonoBehaviour, IMoverHost
         State = Phase.Finished;
         Result = WinnerSlot >= 0 ? "¡" + Players[WinnerSlot].DisplayName.ToUpperInvariant() + " ES EL ÚLTIMO EN PIE!" : "SIN GANADOR";
         Celebrate(); Dirty = true; Net?.SendWorld();
+        PartyRank.Report(Ranking(), p => p.Slot, (a, b) => !a.Out && !b.Out, Players.Count);   // 2026-11-21: los que siguen en pie empatan
         PartyLink.Finish(WinnerSlot);
     }
 

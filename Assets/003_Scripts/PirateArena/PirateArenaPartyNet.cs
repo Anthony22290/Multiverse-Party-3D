@@ -103,6 +103,7 @@ public sealed class PirateArenaPartyNet : MonoBehaviour
         if (arena.Finished && !reported)
         {
             reported = true;
+            arena.ReportPlaces();
             PartyLink.Finish(arena.Winner != null ? IndexOf(arena.Winner) : -1);
         }
     }

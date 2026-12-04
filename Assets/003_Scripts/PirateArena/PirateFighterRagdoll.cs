@@ -47,6 +47,7 @@ public sealed class PirateFighterRagdoll : MonoBehaviour
     static Transform Find(Transform[] transforms, string name)
     {
         foreach (var candidate in transforms) if (candidate.name == name) return candidate;
+        if (name == "Torso") return Find(transforms, "Chest");   // 2026-11-21 · esqueleto del Fiestero
         return null;
     }
 

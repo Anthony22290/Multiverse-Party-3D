@@ -1,0 +1,16 @@
+14:23 PASS CarreraGravedad: ¡ANFITRION LLEGA PRIMERO A LA META! · 59 s
+  Finished t=60 scroll=606 · Anfitrion meta x=600 · Coral meta x=600 · Menta meta x=600 · Rayo meta x=600 · Lila meta x=600 · Ámbar meta x=600
+14:36 PASS Francotirador: ¡CORAL GANA EL DUELO! · 164 s
+  Finished ronda 6/6 tira 5 · Coral 10p k5 b0 · Lila 10p k5 b0 · Ámbar 10p k5 b0 · Anfitrion 8p k4 b0 · Menta 8p k4 b0 · Rayo 8p k4 b0
+14:41 PASS CartasLocas: ¡ÁMBAR SE QUEDA SIN CARTAS! · 26 s
+  Finished t=20 montones 1,3,4,8 recargas 1 · Ámbar 0 · Coral 1 · Anfitrion 1 · Menta 3 · Lila 3 · Rayo 3
+14:44 PASS MuroLoco: ¡LILA ES EL ÚLTIMO EN PIE! · 80 s
+  Finished t=76 paredes 11 vivos 0 · Lila fuera · Anfitrion fuera · Menta fuera · Ámbar fuera · Rayo fuera · Coral fuera
+14:53 PASS CarreraGravedad: ¡ÁMBAR LLEGA PRIMERO A LA META! · 64 s
+  Finished t=60 scroll=606 · Ámbar meta x=602 · Lila meta x=601 · Rayo meta x=601 · Menta meta x=601 · Coral meta x=600 · Anfitrion meta x=600
+14:56 PASS CarreraGravedad: ¡ÁMBAR AGUANTA MÁS QUE NADIE! · 62 s
+  Finished t=59 scroll=584 · Ámbar x=587 · Rayo fuera x=569 · Anfitrion fuera x=268 · Menta fuera x=213 · Lila fuera x=159 · Coral fuera x=113
+15:26 PASS CartasLocas: ¡ÁMBAR SE QUEDA SIN CARTAS! · 48 s
+  Finished t=44 montones 11,4,12,9 recargas 2 · Ámbar 0 · Coral 0 · Anfitrion 0 · Lila 0 · Rayo 0 · Menta 1
+15:31 PASS Francotirador: ¡MENTA GANA EL DUELO! · 203 s
+  Finished ronda 6/6 tira 5 · Menta 14p k4 b2 · Lila 10p k5 b0 · Anfitrion 9p k3 b1 · Ámbar 9p k3 b1 · Rayo 4p k2 b0 · Coral 2p k1 b0

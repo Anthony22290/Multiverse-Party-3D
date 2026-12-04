@@ -141,6 +141,7 @@ public sealed class PirateArenaScoreboard : MonoBehaviour
     }
     void OnGUI()
     {
+        if (MultiversePartyOverlay.CardShown) return;   // 2026-11-25: la tarjeta de puntos de la fiesta va encima
         if (wins.Count == 0) return;
         if (style == null) { style = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold }; style.normal.textColor = new Color(1, .92f, .7f); box = new GUIStyle(GUI.skin.box); }
         var lines = new System.Text.StringBuilder("VICTORIAS\n");

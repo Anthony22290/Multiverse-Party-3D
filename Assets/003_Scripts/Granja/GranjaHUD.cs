@@ -17,13 +17,15 @@ public sealed class GranjaHUD : MonoBehaviour
     }
     static void Shadowed(Rect r, string text, GUIStyle s, Color c)
     {
-        var old = s.normal.textColor;
-        s.normal.textColor = new Color(0, 0, 0, .75f * c.a); GUI.Label(new Rect(r.x + 3, r.y + 3, r.width, r.height), text, s);
-        s.normal.textColor = c; GUI.Label(r, text, s); s.normal.textColor = old;
+        text = MobileText.Fix(text);   // 2026-11-29: en el móvil, botones en vez de teclas
+        var old = s.normal.textColor; int oldSize = s.fontSize; bool oldWrap = s.wordWrap; MultiverseUI.FitOnGUI(r, text, s);   // 2026-11-21: encoger en vez de cortar o pisar la línea siguiente
+        s.normal.textColor = new Color(0, 0, 0, .6f * c.a * c.a); GUI.Label(new Rect(r.x + 2, r.y + 2, r.width, r.height), MultiverseUI.NoColorTags(text), s);   // 2026-11-25: sombra sin <color> (se veía doble)
+        s.normal.textColor = c; GUI.Label(r, text, s); s.normal.textColor = old; s.fontSize = oldSize; s.wordWrap = oldWrap;
     }
 
     void OnGUI()
     {
+        if (MultiversePartyOverlay.CardShown) return;   // 2026-11-25: la tarjeta de puntos de la fiesta va encima
         var d = Director; if (d == null || d.Scores == null) return;
         Styles();
         float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
@@ -66,7 +68,7 @@ public sealed class GranjaHUD : MonoBehaviour
         }
 
         if (d.State == GranjaDirector.Phase.Waiting) { MultiverseUI.DrawPanel(new Rect(W * .5f - 260, H * .4f - 40, 520, 80), Panel, Edge); Shadowed(new Rect(W * .5f - 260, H * .4f - 40, 520, 80), d.WaitingText, mid, Color.white); }
-        if (d.State == GranjaDirector.Phase.Countdown) { int n = Mathf.CeilToInt(d.Countdown); Shadowed(new Rect(0, H * .24f - 60, W, 120), n > 3 ? "¡PREPARADOS!" : n.ToString(), big, new Color(1f, .85f, .45f)); Help(W, H); }
+        if (d.State == GranjaDirector.Phase.Countdown) { int n = Mathf.CeilToInt(d.Countdown); Shadowed(new Rect(0, H * .24f - 60, W, 120), n > 3 ? "¡PREPARADOS!" : n.ToString(), big, new Color(1f, .85f, .45f)); }
         if (!string.IsNullOrEmpty(d.BigText) && d.State != GranjaDirector.Phase.Finished) Shadowed(new Rect(0, H * .3f - 50, W, 100), d.BigText, mid, d.BigColor);
         if (!string.IsNullOrEmpty(d.Notice) && d.State == GranjaDirector.Phase.Playing)
         {
@@ -89,7 +91,7 @@ public sealed class GranjaHUD : MonoBehaviour
             if (!MultiverseParty.InMatch) Shadowed(new Rect(box.x, box.yMax - 44, box.width, 30), "R: jugar otra vez", tiny, new Color(1, 1, 1, .8f));
         }
 
-        if (d.Paused)
+        if (d.Paused && !PartyPauseMenu.IsOpen)
         {
             var box = new Rect(W * .5f - 220, H * .5f - 130, 440, 260);
             MultiverseUI.DrawPanel(box, Panel, Edge);

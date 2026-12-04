@@ -95,7 +95,7 @@ public sealed class RodillosDirector : MonoBehaviour
     void Update()
     {
         var k = Keyboard.current;
-        if (k != null && k.escapeKey.wasPressedThisFrame) Paused = !Paused;
+        // 2026-11-21: Escape abre el menú de pausa común (PartyPauseMenu)
         if (k != null && k.rKey.wasPressedThisFrame && State == Phase.Finished && !MultiverseParty.InMatch) SceneManager.LoadScene(SceneManager.GetActiveScene().name);
 
         float dt = Mathf.Min(Time.deltaTime, MaxFrame);   // same cap as the players' simulation
@@ -192,6 +192,7 @@ public sealed class RodillosDirector : MonoBehaviour
         Result = winner != null ? "¡GANA " + winner.DisplayName.ToUpperInvariant() + "!" : "SIN GANADOR";
         Celebrate();
         Net?.SendState();
+        PartyRank.Report(Ranking(), r => Runners.IndexOf(r), (a, b) => a.Alive && b.Alive, Runners.Count);   // 2026-11-21: los que siguen vivos empatan
         PartyLink.Finish(WinnerSlot);
     }
 

@@ -55,6 +55,7 @@ public sealed class MultiverseHub : MonoBehaviour
     readonly Portal[] portals = new Portal[3];
     readonly ScorePillar[] pillars = new ScorePillar[MultiverseParty.MaxSize];
     Transform crown, podium;
+    readonly List<GameObject> podiumArch = new List<GameObject>();
     TextMesh centerSign;
     Vector3[] podiumSpots = { PodiumSpot(0), PodiumSpot(1), PodiumSpot(2) };
 
@@ -100,10 +101,11 @@ public sealed class MultiverseHub : MonoBehaviour
         BuildWalker(); BuildCamera(); BuildUI();
         PartyMusic.Play(gameObject, "plaza", .4f);
         party.Changed += OnPartyChanged;
+        PartyChat.OnText += OnChatText; PartyChat.OnReaction += OnChatReaction;
         OnPartyChanged();
     }
 
-    void OnDestroy() { if (party != null) party.Changed -= OnPartyChanged; }
+    void OnDestroy() { if (party != null) party.Changed -= OnPartyChanged; PartyChat.OnText -= OnChatText; PartyChat.OnReaction -= OnChatReaction; }
 
     // =====================================================================
     // World
@@ -180,13 +182,23 @@ public sealed class MultiverseHub : MonoBehaviour
         Shape(PrimitiveType.Cylinder, root, "Plaza central", new Vector3(0, -.42f, 0), new Vector3(PlazaRadius * 2, .5f, PlazaRadius * 2), stone);
         Shape(PrimitiveType.Cylinder, root, "Anillo de la plaza", new Vector3(0, -.4f, 0), new Vector3(PlazaRadius * 2 - 1.2f, .5f, PlazaRadius * 2 - 1.2f), stoneDark);
         Shape(PrimitiveType.Cylinder, root, "Plaza interior", new Vector3(0, -.39f, 0), new Vector3(PlazaRadius * 2 - 2.2f, .5f, PlazaRadius * 2 - 2.2f), stone);
-        // Paving rings with the six player colours.
-        for (int i = 0; i < 6; i++)
+        // 2026-11-25 · Rediseño: mosaico de colores en la plaza (anillo de pétalos y rosa de los vientos hacia los portales).
+        for (int i = 0; i < 18; i++)
         {
-            float a = i * 60f + 30f;
+            float a = i * 20f + 10f;
             var dir = Quaternion.Euler(0, a, 0) * Vector3.forward;
-            Shape(PrimitiveType.Cube, root, "Baldosa de color " + i, dir * 10f + Vector3.up * .12f, new Vector3(1.4f, .05f, 1.4f), Tint(MultiverseParty.Colors[i]), false)
-                .transform.rotation = Quaternion.Euler(0, a + 45, 0);
+            Shape(PrimitiveType.Cube, root, "Mosaico " + i, dir * 9.2f + Vector3.up * .13f, new Vector3(2.6f, .04f, 1.5f), Tint(Color.Lerp(MultiverseParty.Colors[i % 6], Color.white, .25f), .3f), false)
+                .transform.rotation = Quaternion.Euler(0, a, 0);
+        }
+        Shape(PrimitiveType.Cylinder, root, "Círculo interior", new Vector3(0, .12f, 0), new Vector3(15.2f, .02f, 15.2f), Tint(new Color(.96f, .93f, .86f), .2f), false);
+        Shape(PrimitiveType.Cylinder, root, "Aro dorado", new Vector3(0, .115f, 0), new Vector3(16f, .02f, 16f), Tint(new Color(.95f, .72f, .28f), .4f), false);
+        foreach (float pa in PortalAngles)
+        {
+            var dir = Quaternion.Euler(0, pa, 0) * Vector3.forward;
+            var arrow = Shape(PrimitiveType.Cube, root, "Flecha al portal", dir * 12.4f + Vector3.up * .13f, new Vector3(1.1f, .04f, 3.2f), Tint(new Color(.95f, .72f, .28f), .4f), false);
+            arrow.transform.rotation = Quaternion.LookRotation(dir);
+            var tip = Shape(PrimitiveType.Cube, root, "Punta de flecha", dir * 14.1f + Vector3.up * .13f, new Vector3(1.5f, .04f, 1.5f), Tint(new Color(.95f, .72f, .28f), .4f), false);
+            tip.transform.rotation = Quaternion.LookRotation(dir) * Quaternion.Euler(0, 45, 0);
         }
 
         BuildScoreTower(root);
@@ -197,34 +209,48 @@ public sealed class MultiverseHub : MonoBehaviour
         CollectWorld(root);
     }
 
+    // 2026-11-25 · Rediseño: la fuente queda baja y despejada en el centro; los 6 pilares de puntos forman dos gradas
+    // a izquierda y derecha de la plaza, para que desde la salida se vean bien los tres portales.
+    static readonly float[] PillarAngles = { -70f, -95f, -120f, 70f, 95f, 120f };
+    const float PillarRadius = 11.6f, PillarCap = 3.4f;
+
     void BuildScoreTower(Transform root)
     {
         var tower = new GameObject("Torre de puntos").transform; tower.SetParent(root, false);
-        if (fountain != null) Place(fountain, tower, Vector3.zero, 0, 1f);
+        if (fountain != null) Place(fountain, tower, Vector3.zero, 0, 1.1f);
         else
         {
             Shape(PrimitiveType.Cylinder, tower, "Fuente base", new Vector3(0, .3f, 0), new Vector3(4.5f, .3f, 4.5f), stoneMat());
             Shape(PrimitiveType.Cylinder, tower, "Fuente agua", new Vector3(0, .55f, 0), new Vector3(3.8f, .05f, 3.8f), water, false);
         }
-        var obelisk = Shape(PrimitiveType.Cube, tower, "Obelisco", new Vector3(0, 3.4f, 0), new Vector3(.9f, 4.6f, .9f), brass, false);
-                Shape(PrimitiveType.Sphere, tower, "Orbe del multiverso", new Vector3(0, 6.3f, 0), Vector3.one * 1.3f, Glow(new Color(.5f, .85f, 1f), 2.2f), false)
-            .AddComponent<HubSpin>().speed = 30;
-        for (int s = 0; s < 4; s++)
+        var orbMat = Glow(new Color(.5f, .85f, 1f), 2.2f);
+        Shape(PrimitiveType.Sphere, tower, "Orbe del multiverso", new Vector3(0, 2.5f, 0), Vector3.one * 1.05f, orbMat, false).AddComponent<HubSpin>().speed = 30;
+        Color[] ringCols = { new Color(1f, .45f, .75f), new Color(1f, .8f, .3f), new Color(.4f, .95f, .8f) };
+        for (int r = 0; r < 3; r++)
         {
-            var rot = Quaternion.Euler(0, s * 90f, 0);
-            Sign(tower, "PRIMERO\nA " + MultiverseParty.WinScore, rot * new Vector3(0, 3.9f, -.47f), rot, .045f, new Color(.2f, .12f, .05f), 80);
+            var pivot = new GameObject("Órbita " + (r + 1)).transform; pivot.SetParent(tower, false);
+            pivot.position = new Vector3(0, 2.5f, 0); pivot.rotation = Quaternion.Euler(60 * r + 20, 0, 25 * r);
+            pivot.gameObject.AddComponent<HubSpin>().speed = 25 + r * 18;
+            var ringMat = Glow(ringCols[r], 1.6f);
+            for (int k = 0; k < 14; k++)
+            {
+                float a = k * (360f / 14f) * Mathf.Deg2Rad;
+                var bead = Shape(PrimitiveType.Sphere, pivot, "Cuenta", Vector3.zero, Vector3.one * (k == 0 ? .34f : .16f), ringMat, false);
+                bead.transform.localPosition = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * (1f + r * .22f);
+            }
         }
+        var goal = Sign(tower, "PRIMERO\nA " + MultiverseParty.WinScore, new Vector3(0, 4.1f, 0), Quaternion.identity, .055f, new Color(1f, .95f, .75f), 90);
+        goal.gameObject.AddComponent<HubBillboard>();
         for (int i = 0; i < MultiverseParty.MaxSize; i++)
         {
-            float a = i * 60f - 150f;
-            var dir = Quaternion.Euler(0, a, 0) * Vector3.forward;
+            var dir = Quaternion.Euler(0, PillarAngles[i], 0) * Vector3.forward;
             var p = new GameObject("Pilar de puntos " + i).transform; p.SetParent(tower, false);
-            p.position = dir * 5.6f; p.rotation = Quaternion.LookRotation(-dir);
-            Shape(PrimitiveType.Cube, p, "Base", p.position + Vector3.up * .25f, new Vector3(1.1f, .5f, 1.1f), darkWood);
-            Shape(PrimitiveType.Cube, p, "Mástil", p.position + Vector3.up * 2.1f, new Vector3(.18f, 3.6f, .18f), iron, false);
-            ScoreDiscs(p, MultiverseParty.WinScore);
-            var cap = Shape(PrimitiveType.Sphere, p, "Remate", p.position + Vector3.up * 4.1f, Vector3.one * .6f, Tint(Color.gray), false).GetComponent<Renderer>();
-            var name = Sign(p, "", p.position + Vector3.up * 4.8f, Quaternion.identity, .05f, Color.white, 80);
+            p.position = dir * PillarRadius; p.rotation = Quaternion.LookRotation(-dir);
+            Shape(PrimitiveType.Cylinder, p, "Base", p.position + Vector3.up * .2f, new Vector3(1.5f, .2f, 1.5f), darkWood);
+            Shape(PrimitiveType.Cylinder, p, "Mástil", p.position + Vector3.up * 1.8f, new Vector3(.16f, 1.6f, .16f), iron, false);
+            ScoreDiscs(p, Mathf.Min(MultiverseParty.WinScore, 10));
+            var cap = Shape(PrimitiveType.Sphere, p, "Remate", p.position + Vector3.up * PillarCap, Vector3.one * .62f, Tint(Color.gray), false).GetComponent<Renderer>();
+            var name = Sign(p, "", p.position + Vector3.up * (PillarCap + 1.35f), Quaternion.identity, .05f, Color.white, 80);
             name.gameObject.AddComponent<HubBillboard>();
         }
         crown = new GameObject("Corona del líder").transform; crown.SetParent(tower, false);
@@ -266,12 +292,12 @@ public sealed class MultiverseHub : MonoBehaviour
         frame.transform.rotation = p.rotation;
         var screen = Shape(PrimitiveType.Quad, p, "Pantalla del minijuego", back + Vector3.up * 3.55f - dir * .05f, new Vector3(6.4f, 3.8f, 1f), Tint(Color.white), false);
         screen.transform.rotation = p.rotation;
-        var title = Sign(p, "", back + Vector3.up * 7.55f - dir * .1f, p.rotation, .1f, Color.white, 96);
+        var title = Sign(p, "", back + Vector3.up * 8.1f - dir * .1f, p.rotation, .1f, Color.white, 96);
         var tagline = Sign(p, "", back + Vector3.up * 1.05f - dir * .2f, p.rotation, .05f, new Color(1f, .97f, .9f), 80);
         Shape(PrimitiveType.Cube, p, "Placa", back + Vector3.up * 1.05f - dir * .05f, new Vector3(6.4f, .7f, .15f), darkWood, false).transform.rotation = p.rotation;
         var orbs = new Renderer[MultiverseParty.MaxSize];
         for (int o = 0; o < orbs.Length; o++)
-            orbs[o] = Shape(PrimitiveType.Sphere, p, "Voto " + (o + 1), back + Vector3.up * 8.55f + side * ((o - 2.5f) * .85f) - dir * .1f, Vector3.one * .5f, Tint(new Color(.25f, .25f, .3f)), false).GetComponent<Renderer>();
+            orbs[o] = Shape(PrimitiveType.Sphere, p, "Voto " + (o + 1), back + Vector3.up * 7.15f + side * ((o - 2.5f) * 1.05f) - dir * .1f, Vector3.one * .5f, Tint(new Color(.25f, .25f, .3f)), false).GetComponent<Renderer>();
         Sign(p, (i + 1).ToString(), dir * (PortalRadius - 1.6f) + Vector3.up * .2f, Quaternion.LookRotation(Vector3.down, dir), .25f, new Color(.1f, .1f, .15f, .7f), 96);
     }
 
@@ -299,7 +325,9 @@ public sealed class MultiverseHub : MonoBehaviour
     }
 
     static Vector3 PodiumSpot(int k) => PodiumCenter + Vector3.right * PodiumSide[k] + Vector3.up * (PodiumHeights[k] + .05f);
-    static Vector3 CrowdSpot(int i) => new Vector3(-4.2f + i * 1.7f, .2f, -9.4f);
+    // 2026-11-21 · el público a los lados del podio (antes tapaba la cámara de la ceremonia).
+    static Vector3 CrowdSpot(int i) => new Vector3((i % 2 == 0 ? -1 : 1) * (4.8f + (i / 2) % 3 * 1.3f), .2f, -11.2f + (i / 6) * 1.2f);
+    static float FacePodium(Vector3 from) { var d = PodiumCenter - from; return Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; }
 
     void BuildDecor(Transform root, Material path)
     {
@@ -309,7 +337,7 @@ public sealed class MultiverseHub : MonoBehaviour
         for (int k = 0; k < 20; k++)
         {
             float a = k * 18f + 9f;
-            bool blocked = PortalAngles.Any(pa => Mathf.Abs(Mathf.DeltaAngle(a, pa)) < 11f) || Mathf.Abs(Mathf.DeltaAngle(a, 180)) < 20f || Mathf.Abs(Mathf.DeltaAngle(a, 270)) < 11f;
+            bool blocked = PortalAngles.Any(pa => Mathf.Abs(Mathf.DeltaAngle(a, pa)) < 11f) || Mathf.Abs(Mathf.DeltaAngle(a, 180)) < 36f || Mathf.Abs(Mathf.DeltaAngle(a, 270)) < 11f;   // 2026-11-25: sin farolas delante de la cámara de salida
             if (blocked) continue;
             var pos = Quaternion.Euler(0, a, 0) * Vector3.forward * (PlazaRadius + .6f);
             lamps.Add(pos);
@@ -335,13 +363,13 @@ public sealed class MultiverseHub : MonoBehaviour
         }
         if (lighthouse != null) Place(lighthouse, deco, Quaternion.Euler(0, 160, 0) * Vector3.forward * 30f, 20);
         if (kiosk != null) { var kp = Quaternion.Euler(0, 125, 0) * Vector3.forward * 19.5f; Place(kiosk, deco, kp, Face(kp, Vector3.zero)); }
-        if (signpost != null) Place(signpost, deco, new Vector3(3.2f, 0, -17.5f), 180);
+        if (signpost != null) Place(signpost, deco, new Vector3(10.5f, 0, -19f), 200);
         // Benches inside the plaza ring.
         for (int k = 0; k < 6 && bench != null; k++)
         {
-            float a = k * 60f;
-            if (PortalAngles.Any(pa => Mathf.Abs(Mathf.DeltaAngle(a, pa)) < 20f) || Mathf.Abs(Mathf.DeltaAngle(a, 180)) < 35f || Mathf.Abs(Mathf.DeltaAngle(a, 270)) < 35f) continue;
-            var pos = Quaternion.Euler(0, a, 0) * Vector3.forward * 12.2f;
+            float a = k * 60f + 30f;   // 2026-11-25: entre portales y gradas
+            if (PortalAngles.Any(pa => Mathf.Abs(Mathf.DeltaAngle(a, pa)) < 15f) || Mathf.Abs(Mathf.DeltaAngle(a, 180)) < 35f || PillarAngles.Any(pa => Mathf.Abs(Mathf.DeltaAngle(a, pa)) < 15f)) continue;
+            var pos = Quaternion.Euler(0, a, 0) * Vector3.forward * 13.2f;
             Place(bench, deco, pos, a);
         }
         // Greenery: trees between houses, bushes and planters by the portal paths.
@@ -364,7 +392,26 @@ public sealed class MultiverseHub : MonoBehaviour
                 var fpos = dir * (PlazaRadius + .4f) + side * s * 2.6f;
                 if (flags.Length > 0) Place(flags[(System.Array.IndexOf(PortalAngles, pa) * 2 + (s + 1) / 2) % flags.Length], deco, fpos, pa + 180);
             }
-        if (planter != null) for (int s = -1; s <= 1; s += 2) Place(planter, deco, new Vector3(s * 3.6f, 0, -16.4f), 0);
+        if (planter != null) for (int s = -1; s <= 1; s += 2) Place(planter, deco, new Vector3(s * 9.5f, 0, -17.5f), 0);   // 2026-11-25: fuera del encuadre inicial
+        // 2026-11-25 · Rediseño: macizos de flores y arbustos para que el césped no quede vacío.
+        var flowerRnd = new System.Random(11);
+        for (int k = 0; k < 34; k++)
+        {
+            float a = (float)flowerRnd.NextDouble() * 360f, r = 18.5f + (float)flowerRnd.NextDouble() * 9f;
+            if (PortalAngles.Any(pa => Mathf.Abs(Mathf.DeltaAngle(a, pa)) < 14f) || houseAngles.Any(h => Mathf.Abs(Mathf.DeltaAngle(a, h)) < 7f && r > 25f)) continue;
+            var pos = Quaternion.Euler(0, a, 0) * Vector3.forward * r;
+            if (Mathf.Abs(pos.x) < 5f && pos.z < -14f) continue;   // camino del podio
+            if (k % 3 == 0 && bush != null) { Place(bush, deco, pos, a, .8f + (float)flowerRnd.NextDouble() * .5f); continue; }
+            var bed = new GameObject("Macizo de flores").transform; bed.SetParent(deco, false); bed.position = pos;
+            Shape(PrimitiveType.Cylinder, bed, "Tierra", pos + Vector3.up * .02f, new Vector3(1.6f, .08f, 1.6f), Tint(new Color(.45f, .3f, .2f)), false);
+            var petal = Tint(Color.Lerp(MultiverseParty.Colors[k % 6], Color.white, .2f), .3f);
+            for (int f = 0; f < 6; f++)
+            {
+                float fa = f * 60f * Mathf.Deg2Rad + k;
+                Shape(PrimitiveType.Sphere, bed, "Flor", pos + new Vector3(Mathf.Sin(fa) * .45f, .2f, Mathf.Cos(fa) * .45f), Vector3.one * .32f, petal, false);
+            }
+            Shape(PrimitiveType.Sphere, bed, "Flor central", pos + Vector3.up * .25f, Vector3.one * .38f, Tint(new Color(1f, .9f, .3f)), false);
+        }
         // Clouds overhead and the pirate ship sailing past.
         for (int k = 0; k < 7 && cloud != null; k++)
         {
@@ -373,8 +420,8 @@ public sealed class MultiverseHub : MonoBehaviour
         }
         Decor(ship, deco, new Vector3(-48, -1.2f, 26), 12f, 150);
         Decor(shark, deco, new Vector3(36, -1.45f, -38), 3f, 80);
-        Decor(barrel, deco, new Vector3(-12.6f, 0, 4.4f), 1.1f, 20);
-        Decor(chest, deco, new Vector3(-12.6f, 0, -4.4f), 1.2f, 70);
+        Decor(barrel, deco, new Vector3(-17.4f, 0, 6.2f), 1.1f, 20);
+        Decor(chest, deco, new Vector3(-17.4f, 0, -6.2f), 1.2f, 70);
         Decor(zombie, deco, Quaternion.Euler(0, -66, 0) * Vector3.forward * 24f, 2.4f, 110, zombieAtlas);
         Decor(monster, deco, Quaternion.Euler(0, 66, 0) * Vector3.forward * 24.5f, 4.2f, 250, monsterAtlas);
         Decor(rock, deco, new Vector3(38, -.6f, 8), 3f, 40);
@@ -401,10 +448,10 @@ public sealed class MultiverseHub : MonoBehaviour
     {
         for (int c = p.childCount - 1; c >= 0; c--) if (p.GetChild(c).name.StartsWith("Punto ")) Kill(p.GetChild(c).gameObject);
         count = Mathf.Max(1, count);
-        float step = Mathf.Min(.62f, 3.1f / Mathf.Max(1, count - 1)), thick = Mathf.Min(.13f, step * .55f);
+        float step = Mathf.Min(.34f, 2.1f / Mathf.Max(1, count - 1)), thick = Mathf.Min(.14f, step * .6f);   // 2026-11-25: pilares más bajos
         var discs = new Renderer[count];
         for (int d = 0; d < count; d++)
-            discs[d] = Shape(PrimitiveType.Cylinder, p, "Punto " + (d + 1), p.position + Vector3.up * (.78f + d * step), new Vector3(.8f, thick, .8f), Tint(new Color(.55f, .58f, .66f)), false).GetComponent<Renderer>();
+            discs[d] = Shape(PrimitiveType.Cylinder, p, "Punto " + (d + 1), p.position + Vector3.up * (.65f + d * step), new Vector3(.95f, thick, .95f), Tint(new Color(.55f, .58f, .66f)), false).GetComponent<Renderer>();
         return discs;
     }
 
@@ -431,7 +478,7 @@ public sealed class MultiverseHub : MonoBehaviour
             pillars[i] = new ScorePillar
             {
                 Root = p,
-                Discs = ScoreDiscs(p, MultiverseParty.WinScore),
+                Discs = ScoreDiscs(p, Mathf.Min(MultiverseParty.WinScore, 10)),
                 Cap = p.Find("Remate").GetComponent<Renderer>(),
                 Name = p.GetComponentInChildren<TextMesh>()
             };
@@ -439,6 +486,9 @@ public sealed class MultiverseHub : MonoBehaviour
         if (tower != null) crown = tower.Find("Corona del líder");
         if (tower != null) foreach (var t in tower.GetComponentsInChildren<TextMesh>()) if (t.text.StartsWith("PRIMERO")) t.text = "PRIMERO\nA " + MultiverseParty.WinScore;
         podium = root.Find("Podio del campeón");
+        // 2026-11-25: el arco del podio quedaba entre la cámara inicial y la plaza; solo se muestra en la ceremonia.
+        podiumArch.Clear();
+        if (podium != null) foreach (Transform c in podium) if (c.name.StartsWith("Arco") || c.name.StartsWith("Poste") || c.name.StartsWith("Letrero CAMPEÓN")) podiumArch.Add(c.gameObject);
         podiumSpots = new[] { PodiumSpot(0), PodiumSpot(1), PodiumSpot(2) };
     }
 
@@ -458,7 +508,8 @@ public sealed class MultiverseHub : MonoBehaviour
         walker.stepOffset = .45f; walker.skinWidth = .035f; walker.minMoveDistance = 0f; walker.slopeLimit = 48f;
         go.AddComponent<HubPhysicsPush>();
         localAvatar = HubAvatar.Attach(go, ModelFor(me != null ? me.Character : 0), atlas, me != null ? me.Name : "Tú",
-            party.ColorOf(party.LocalIndex), true);
+            party.ColorOf(party.LocalIndex), true, party.LocalIndex);
+        localAvatar.Outfit = me != null ? me.Outfit : "";
     }
 
     void SyncAvatars()
@@ -472,14 +523,14 @@ public sealed class MultiverseHub : MonoBehaviour
         {
             if (i == party.LocalIndex) continue;
             var m = party.Members[i];
-            if (!avatars.TryGetValue(i, out var a) || a == null || a.Character != m.Character)
+            if (!avatars.TryGetValue(i, out var a) || a == null || a.Character != m.Character || a.Outfit != m.Outfit || a.Bot != m.Bot)
             {
                 if (a != null) Destroy(a.gameObject);
                 var go = new GameObject("Jugador " + m.Name); go.layer = 2;
                 if (m.Pose == Vector3.zero) m.Pose = MultiverseParty.SpawnPoint(i);
                 go.transform.position = m.Pose;
-                a = HubAvatar.Attach(go, ModelFor(m.Character), atlas, m.Name, party.ColorOf(i), false);
-                a.Character = m.Character;
+                a = HubAvatar.Attach(go, ModelFor(m.Character), atlas, m.Name, party.ColorOf(i), false, i);
+                a.Character = m.Character; a.Outfit = m.Outfit; a.Bot = m.Bot;
                 avatars[i] = a;
             }
             string tag = MultiverseParty.PingTag(m);
@@ -516,7 +567,7 @@ public sealed class MultiverseHub : MonoBehaviour
                 m.Yaw = Mathf.MoveTowardsAngle(m.Yaw, Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg, 540 * dt);
             }
             else if (party.Phase == PartyPhase.Champion)
-                m.Yaw = Mathf.MoveTowardsAngle(m.Yaw, 0f, 360 * dt);
+                m.Yaw = Mathf.MoveTowardsAngle(m.Yaw, Ranking().IndexOf(i) < 3 ? 0f : FacePodium(m.Pose), 360 * dt);
             else if (party.Phase == PartyPhase.Voting && m.Vote >= 0 && portals[m.Vote] != null)
                 m.Yaw = Mathf.MoveTowardsAngle(m.Yaw, Mathf.Atan2(portals[m.Vote].Dir.x, portals[m.Vote].Dir.z) * Mathf.Rad2Deg, 360 * dt);
             m.Moving = moving;
@@ -568,11 +619,12 @@ public sealed class MultiverseHub : MonoBehaviour
         Keyboard keys = Keyboard.current; Mouse mouse = Mouse.current;
         bool typing = EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null && EventSystem.current.currentSelectedGameObject.GetComponent<InputField>() != null;
         Vector3 move = Vector3.zero; bool jump = false;
-        bool settingsOpen = MultiverseSettingsPanel.IsOpen, chatOpen = chatPanel != null && chatPanel.activeSelf;
-        if (keys != null && keys.escapeKey.wasPressedThisFrame && !typing)
+        bool settingsOpen = MultiverseSettingsPanel.IsOpen;
+        if (PartyChat.IsOpen) keys = null;   // 2026-11-21 · escribiendo en el chat: el personaje no se mueve
+        if (keys != null && MobileControls.BackPressed() && !typing)   // 2026-11-27: Esc o la flecha de atrás del móvil
         {
-            if (chatOpen) chatPanel.SetActive(false); else MultiverseSettingsPanel.Toggle(uiRoot);
-            settingsOpen = MultiverseSettingsPanel.IsOpen; chatOpen = false;
+            MultiverseSettingsPanel.Toggle(uiRoot);
+            settingsOpen = MultiverseSettingsPanel.IsOpen;
         }
         if (keys != null && !typing && !settingsOpen)
         {
@@ -585,23 +637,14 @@ public sealed class MultiverseHub : MonoBehaviour
                 (keys.wKey.isPressed || keys.upArrowKey.isPressed ? 1 : 0) - (keys.sKey.isPressed || keys.downArrowKey.isPressed ? 1 : 0));
             move = Quaternion.Euler(0, yaw, 0) * new Vector3(axis.x, 0, axis.y).normalized;
             jump = keys.spaceKey.wasPressedThisFrame;
-            if (chatOpen)
-            {
-                for (int c = 0; c < MultiverseParty.ChatPhrases.Length; c++)
-                    if (keys[Key.Digit1 + c].wasPressedThisFrame || keys[Key.Numpad1 + c].wasPressedThisFrame) SendChat(c);
-                if (keys.tKey.wasPressedThisFrame) chatPanel.SetActive(false);
-            }
-            else
-            {
-                if (keys.digit1Key.wasPressedThisFrame) party.Vote(0);
-                if (keys.digit2Key.wasPressedThisFrame) party.Vote(1);
-                if (keys.digit3Key.wasPressedThisFrame) party.Vote(2);
-                if (keys.tKey.wasPressedThisFrame) chatPanel.SetActive(true);
-            }
+            if (keys.digit1Key.wasPressedThisFrame) party.Vote(0);
+            if (keys.digit2Key.wasPressedThisFrame) party.Vote(1);
+            if (keys.digit3Key.wasPressedThisFrame) party.Vote(2);
+            if (keys.tKey.wasPressedThisFrame && PartyChat.Instance != null) PartyChat.Instance.Open();
             if (Time.time > actionCooldown)
             {
-                int emote = keys.zKey.wasPressedThisFrame ? 0 : keys.xKey.wasPressedThisFrame ? 1 : keys.cKey.wasPressedThisFrame ? 2 : keys.vKey.wasPressedThisFrame ? 3 : -1;
-                if (emote >= 0) { party.Emote(emote); actionCooldown = Time.time + .6f; }
+                int emote = keys.zKey.wasPressedThisFrame ? 0 : keys.xKey.wasPressedThisFrame ? 1 : keys.cKey.wasPressedThisFrame ? 2 : keys.vKey.wasPressedThisFrame ? 3 : keys.bKey.wasPressedThisFrame ? 4 : -1;
+                if (emote >= 0) { party.Emote(emote); actionCooldown = Time.time + .6f; if (emote == 4) PartyProfile.CountDance(); }
             }
             if (keys.fKey.wasPressedThisFrame) TryPush();
             if (keys.enterKey.wasPressedThisFrame && party.IsHost && party.Phase == PartyPhase.Lobby) party.HostStartMatch();
@@ -623,9 +666,11 @@ public sealed class MultiverseHub : MonoBehaviour
         SyncAvatars();
         ProcessActions();
         CountdownTicks();
+        if (localAvatar != null) { localAvatar.Ceremony = CeremonyClip(party.LocalIndex); localAvatar.DanceClip = PartyProfile.DanceClip(PartyOutfit.DanceOf(party.LocalIndex)); }
         foreach (var kv in avatars)
         {
             if (kv.Value == null || kv.Key >= party.Members.Count) continue;
+            kv.Value.Ceremony = CeremonyClip(kv.Key); kv.Value.DanceClip = PartyProfile.DanceClip(PartyOutfit.DanceOf(kv.Key));
             var m = party.Members[kv.Key];
             kv.Value.Drive(m.Pose, m.Yaw, m.Moving, party.Phase == PartyPhase.Champion && !m.Moving);
         }
@@ -642,11 +687,20 @@ public sealed class MultiverseHub : MonoBehaviour
     Vector3 PositionOf(int member) => member == party.LocalIndex ? walker.transform.position : party.Members[member].Pose;
     HubAvatar AvatarOf(int member) => member == party.LocalIndex ? localAvatar : avatars.TryGetValue(member, out var a) ? a : null;
 
-    void SendChat(int id)
+    // 2026-11-21 · el chat (frases, texto y reacciones) vive en PartyChat; aquí solo se dibuja encima de cada uno.
+    void OnChatText(int member, string text)
     {
-        if (Time.time < actionCooldown) return;
-        party.Chat(id); actionCooldown = Time.time + .8f;
-        chatPanel.SetActive(false);
+        if (party == null || member < 0 || member >= party.Members.Count) return;
+        MultiverseFX.FloatText(PositionOf(member) + Vector3.up * 2.75f, text.Length > 40 ? text.Substring(0, 40) + "…" : text, Color.Lerp(party.ColorOf(member), Color.white, .35f), .8f, 3.5f);
+        Sfx("grab_" + Random.Range(0, 3), PositionOf(member), .25f);
+    }
+
+    void OnChatReaction(int member, int id)
+    {
+        if (party == null || member < 0 || member >= party.Members.Count) return;
+        var tex = PartyChat.Icon(id); if (tex == null) return;
+        HubReactionIcon.Spawn(AvatarOf(member) != null ? AvatarOf(member).transform : null, PositionOf(member), tex);
+        Sfx("grab_" + Random.Range(0, 3), PositionOf(member), .2f);
     }
 
     void TryPush()
@@ -666,6 +720,7 @@ public sealed class MultiverseHub : MonoBehaviour
         if (best < 0) return;
         Vector3 dir = PositionOf(best) - me; dir.y = 0;
         party.Push(best, dir.sqrMagnitude > .01f ? dir.normalized : fwd);
+        PartyProfile.CountPush();
     }
 
     static void Sfx(string name, Vector3 at, float volume)
@@ -693,8 +748,6 @@ public sealed class MultiverseHub : MonoBehaviour
                 {
                     string text = MultiverseParty.ChatPhrases[Mathf.Clamp(m.ChatId, 0, MultiverseParty.ChatPhrases.Length - 1)];
                     MultiverseFX.FloatText(PositionOf(i) + Vector3.up * 2.75f, text, Color.Lerp(party.ColorOf(i), Color.white, .35f), .9f, 3f);
-                    feed.Add(("<color=#" + ColorUtility.ToHtmlStringRGB(party.ColorOf(i)) + ">" + m.Name + "</color>: " + text, Time.time));
-                    if (feed.Count > 5) feed.RemoveAt(0);
                     Sfx("grab_" + Random.Range(0, 3), PositionOf(i), .25f);
                 }
                 seenChat[i] = m.ChatSeq;
@@ -717,11 +770,7 @@ public sealed class MultiverseHub : MonoBehaviour
                 seenPush[i] = m.PushSeq;
             }
         }
-        if (chatFeed != null)
-        {
-            feed.RemoveAll(f => Time.time - f.at > 9f);
-            chatFeed.text = string.Join("\n", feed.Select(f => f.text));
-        }
+
     }
 
     readonly bool[] pendingOops = new bool[MultiverseParty.MaxSize];
@@ -736,7 +785,7 @@ public sealed class MultiverseHub : MonoBehaviour
             if (!m.Bot || i == party.LocalIndex) continue;
             if (botNextAct[i] == 0f) { botNextAct[i] = Time.time + Random.Range(4f, 14f); continue; }
             if (Time.time < botNextAct[i]) continue;
-            botNextAct[i] = Time.time + Random.Range(7f, 18f);
+            botNextAct[i] = Time.time + Random.Range(7f, 18f);   // (frases: 2026-11-25 menos a menudo, ver abajo)
             if (pendingOops[i]) { pendingOops[i] = false; party.ApplyChat(i, 7); continue; }
             float roll = Random.value;
             int near = -1; float nearD = 1.8f;
@@ -747,7 +796,8 @@ public sealed class MultiverseHub : MonoBehaviour
                 if (d < nearD) { near = j; nearD = d; }
             }
             if (near >= 0 && roll < .35f) { party.ApplyPush(i, near, PositionOf(near) - m.Pose); m.Yaw = Mathf.Atan2((PositionOf(near) - m.Pose).x, (PositionOf(near) - m.Pose).z) * Mathf.Rad2Deg; }
-            else if (roll < .7f) party.ApplyEmote(i, party.Phase == PartyPhase.Champion ? (Random.value < .6f ? 1 : 0) : Random.Range(0, 4));
+            else if (roll < .55f) party.ApplyEmote(i, party.Phase == PartyPhase.Champion ? (Random.value < .6f ? 1 : 4) : Random.Range(0, 5));
+            else if (roll < .75f || Random.value < .6f) party.HostReact(i, party.Phase == PartyPhase.Champion ? (Random.value < .5f ? 10 : 7) : Random.Range(0, PartyChat.ReactionCount));
             else
             {
                 int[] pool = party.Phase == PartyPhase.Voting ? new[] { 1, 2, 3, 4 } : party.Phase == PartyPhase.Champion ? new[] { 6, 5 } : new[] { 0, 3, 4, 5 };
@@ -850,10 +900,12 @@ public sealed class MultiverseHub : MonoBehaviour
             int rank = Ranking().IndexOf(party.LocalIndex);
             if (rank >= 0 && rank < 3) Teleport(podiumSpots[rank]);
             else Teleport(CrowdSpot(party.LocalIndex));
-            walker.transform.rotation = Quaternion.Euler(0, rank >= 0 && rank < 3 ? 0 : 180, 0);
+            walker.transform.rotation = Quaternion.Euler(0, rank >= 0 && rank < 3 ? 0 : FacePodium(walker.transform.position), 0);
             yaw = 180; pitch = 14; cameraDistance = 8f;
             MultiverseFX.Burst(podiumSpots[0] + Vector3.up * 2, new Color(1f, .8f, .2f), 60);
+            StartCeremony();
         }
+        if (phaseChanged && party.Phase != PartyPhase.Champion) EndCeremony();
         if (phaseChanged && party.Phase == PartyPhase.Reveal && party.Selected >= 0)
         {
             int slot = System.Array.IndexOf(party.Choices, party.Selected);
@@ -862,6 +914,82 @@ public sealed class MultiverseHub : MonoBehaviour
         if (phaseChanged && party.Phase == PartyPhase.Voting && party.LastWinner >= 0 && party.Round > 0)
             MultiverseParty.Toast(party.ResultText);
         RefreshUI();
+    }
+
+    // =====================================================================
+    // 2026-11-21 · Ceremonia del podio: cámara al podio, cada uno con su traje, el campeón con su baile y su entrada
+    // =====================================================================
+    void StartCeremony()
+    {
+        showPodium = true;
+        if (ceremonyCam == null)
+        {
+            ceremonyCam = new GameObject("Cámara del podio");
+            var vc = ceremonyCam.AddComponent<CinemachineCamera>();
+            ceremonyCam.transform.position = PodiumCenter + new Vector3(0, 3.1f, 8.6f);
+            ceremonyCam.transform.rotation = Quaternion.LookRotation(PodiumCenter + Vector3.up * 2.1f - ceremonyCam.transform.position);
+            vc.Lens.FieldOfView = 50;
+        }
+        ceremonyCam.SetActive(false); ceremonyCam.SetActive(true);
+        if (spot == null)
+        {
+            spot = new GameObject("Foco del campeón").AddComponent<Light>(); spot.type = LightType.Spot;
+            spot.color = new Color(1f, .9f, .6f); spot.intensity = 60; spot.range = 14; spot.spotAngle = 32;
+        }
+        spot.transform.SetPositionAndRotation(podiumSpots[0] + new Vector3(0, 7, 2.5f), Quaternion.LookRotation(podiumSpots[0] - (podiumSpots[0] + new Vector3(0, 7, 2.5f))));
+        spot.gameObject.SetActive(true);
+        StopCoroutine(nameof(Entrance)); StartCoroutine(nameof(Entrance));
+    }
+
+    void EndCeremony()
+    {
+        if (ceremonyCam != null) ceremonyCam.SetActive(false);
+        if (spot != null) spot.gameObject.SetActive(false);
+        showPodium = false;
+    }
+
+    /// <summary>La entrada de campeón que eligió el ganador en su vestuario (se desbloquean con logros).</summary>
+    System.Collections.IEnumerator Entrance()
+    {
+        yield return new WaitForSeconds(.8f);
+        var champ = Ranking()[0];
+        int kind = PartyOutfit.EntranceOf(champ);
+        Vector3 top = podiumSpots[0] + Vector3.up * 1.2f;
+        Color mine = party.ColorOf(champ);
+        for (int k = 0; k < 14 && party.Phase == PartyPhase.Champion; k++)
+        {
+            switch (kind)
+            {
+                case 1:   // fuegos artificiales
+                    var sky = podiumSpots[0] + new Vector3(Random.Range(-5f, 5f), Random.Range(6f, 9f), Random.Range(-3f, 1f));
+                    MultiverseFX.Burst(sky, MultiverseParty.Colors[Random.Range(0, 6)], 45, 9f); MultiverseFX.Ring(sky, 2.5f, Color.white, .5f);
+                    Sfx("count", sky, .5f);
+                    break;
+                case 2:   // arcoíris
+                    for (int j = 0; j < 7; j++) MultiverseFX.Rainbow(podiumSpots[0] + Quaternion.Euler(0, 0, -90 + j * 30) * Vector3.up * 3.2f + Vector3.up * .5f, 10, 3f);
+                    break;
+                case 3:   // lluvia de estrellas
+                    for (int j = 0; j < 4; j++) MultiverseFX.FloatText(top + new Vector3(Random.Range(-2.5f, 2.5f), Random.Range(1f, 3f), 0), "★", new Color(1f, .9f, .35f), 2.2f, 1.6f);
+                    MultiverseFX.Burst(top + Vector3.up * 2, new Color(1f, .95f, .5f), 25, 5f);
+                    break;
+                case 4:   // lluvia de oro
+                    for (int j = 0; j < 3; j++) MultiverseFX.Burst(top + new Vector3(Random.Range(-1.8f, 1.8f), 4.5f, Random.Range(-1f, 1f)), new Color(1f, .78f, .2f), 30, 3f);
+                    MultiverseFX.Ring(podiumSpots[0] + Vector3.up * .1f, 1.6f, new Color(1f, .8f, .2f), .6f);
+                    break;
+                default:  // confeti
+                    MultiverseFX.Rainbow(top + Vector3.up * 2.5f, 40, 7f); MultiverseFX.Burst(top + Vector3.up * 1.5f, mine, 25, 6f);
+                    break;
+            }
+            yield return new WaitForSeconds(kind == 1 ? .45f : .6f);
+        }
+    }
+
+    /// <summary>Animación de cada uno en la ceremonia: 1º su baile, 2º victoria, 3º saludo, el resto aplaude.</summary>
+    string CeremonyClip(int member)
+    {
+        if (party.Phase != PartyPhase.Champion) return null;
+        int rank = Ranking().IndexOf(member);
+        return rank == 0 ? PartyProfile.DanceClip(PartyOutfit.DanceOf(member)) : rank == 1 ? "Victory" : rank == 2 ? "Wave" : "Clap";
     }
 
     void AnimateWorld()
@@ -886,6 +1014,8 @@ public sealed class MultiverseHub : MonoBehaviour
             bool mine = party.Local != null && party.Local.Vote == i && party.Phase == PartyPhase.Voting;
             p.Title.characterSize = mine ? .115f + Mathf.Sin(t * 5) * .005f : .1f;
         }
+        bool ceremony = party.Phase == PartyPhase.Champion;
+        foreach (var g in podiumArch) if (g != null && g.activeSelf != ceremony) g.SetActive(ceremony);
         int leader = party.Leader();
         for (int i = 0; i < pillars.Length; i++)
         {
@@ -894,8 +1024,10 @@ public sealed class MultiverseHub : MonoBehaviour
             pl.Root.gameObject.SetActive(used);
             if (!used) continue;
             var m = party.Members[i]; var c = party.ColorOf(i);
-            if (pl.Discs.Length != MultiverseParty.WinScore) { pl.Discs = ScoreDiscs(pl.Root, MultiverseParty.WinScore); RefreshGoalSigns(); }
-            for (int d = 0; d < pl.Discs.Length; d++) SetColor(pl.Discs[d], d < m.Score ? c : new Color(.55f, .58f, .66f), d < m.Score);
+            int discs = Mathf.Min(MultiverseParty.WinScore, 10);   // 2026-11-21: up to 10 discs, each one a share of the goal
+            if (pl.Discs.Length != discs) { pl.Discs = ScoreDiscs(pl.Root, discs); RefreshGoalSigns(); }
+            int lit = Mathf.FloorToInt((float)m.Score * discs / Mathf.Max(1, MultiverseParty.WinScore));
+            for (int d = 0; d < pl.Discs.Length; d++) SetColor(pl.Discs[d], d < lit ? c : new Color(.55f, .58f, .66f), d < lit);
             SetColor(pl.Cap, c, true);
             string label = m.Name + (i == party.LocalIndex ? "\n(tú)" : m.Bot ? "\nbot" : "");
             if (pl.Name.text != label) { pl.Name.text = label; pl.Name.color = Color.Lerp(c, Color.white, .35f); }
@@ -904,7 +1036,7 @@ public sealed class MultiverseHub : MonoBehaviour
         {
             bool show = leader >= 0 && party.Members[leader].Score > 0 && pillars[leader] != null;
             crown.gameObject.SetActive(show);
-            if (show) crown.position = Vector3.Lerp(crown.position, pillars[leader].Root.position + Vector3.up * (4.7f + Mathf.Sin(t * 2) * .12f), Time.deltaTime * 6);
+            if (show) crown.position = Vector3.Lerp(crown.position, pillars[leader].Root.position + Vector3.up * (PillarCap + .75f + Mathf.Sin(t * 2) * .12f), Time.deltaTime * 6);
         }
     }
 
@@ -991,20 +1123,12 @@ public sealed class MultiverseHub : MonoBehaviour
             GUIUtility.systemCopyBuffer = party.RoomCode;
             MultiverseParty.Toast("Código " + party.RoomCode + " copiado · pégalo a tus amigos");
         }, 15);
-        chatFeed = Label("", root.transform, new Vector2(0, 0), new Vector2(170, 345), new Vector2(320, 96), 14, cream, TextAnchor.LowerLeft);
-        chatFeed.horizontalOverflow = HorizontalWrapMode.Wrap;
-        chatPanel = Panel("Chat rápido", root.transform, new Vector2(1, .5f), new Vector2(-150, 10), new Vector2(270, 430), .95f);
-        Label("CHAT RÁPIDO", chatPanel.transform, new Vector2(.5f, 1), new Vector2(0, -24), new Vector2(250, 30), 18, gold);
-        for (int c = 0; c < MultiverseParty.ChatPhrases.Length; c++)
-        {
-            int id = c;
-            MakeButton((c + 1) + "  " + MultiverseParty.ChatPhrases[c], chatPanel.transform, new Vector2(.5f, 1), new Vector2(0, -68 - c * 45), new Vector2(230, 38), () => SendChat(id), 15);
-        }
-        chatPanel.SetActive(false);
+        // 2026-11-21 · lista de jugadores (el anfitrión puede expulsar) y el chat de PartyChat.
+        MakeButton("JUGADORES", root.transform, new Vector2(1, 1), new Vector2(-92, -176), new Vector2(160, 40), () => PartyChat.Instance?.TogglePlayers(), 15);
 
         // Three minigame cards.
         cardsRoot = new GameObject("Cartas", typeof(RectTransform)); var cr = cardsRoot.GetComponent<RectTransform>();
-        cr.SetParent(root.transform, false); cr.anchorMin = cr.anchorMax = new Vector2(.5f, 0); cr.anchoredPosition = new Vector2(0, 146); cr.sizeDelta = new Vector2(1100, 280);
+        cr.SetParent(root.transform, false); cr.anchorMin = cr.anchorMax = new Vector2(.5f, 0); cr.anchoredPosition = new Vector2(0, 160); cr.sizeDelta = new Vector2(1100, 280);
         for (int i = 0; i < 3; i++)
         {
             int slot = i;
@@ -1034,8 +1158,13 @@ public sealed class MultiverseHub : MonoBehaviour
         championTitle = Label("", championPanel.transform, new Vector2(.5f, .5f), new Vector2(0, 196), new Vector2(780, 56), 36, gold);
         championText = Label("", championPanel.transform, new Vector2(.5f, .5f), new Vector2(0, 2), new Vector2(780, 320), 15, cream, TextAnchor.UpperLeft);
         championText.supportRichText = true; championText.lineSpacing = 1.05f;
-        newMatchButton = MakeButton("NUEVA PARTIDA", championPanel.transform, new Vector2(.5f, .5f), new Vector2(-130, -195), new Vector2(230, 46), () => party.NewMatch(), 20);
-        MakeButton("MENÚ PRINCIPAL", championPanel.transform, new Vector2(.5f, .5f), new Vector2(130, -195), new Vector2(230, 46), () => party.LeaveToMenu(), 20);
+        newMatchButton = MakeButton("NUEVA PARTIDA", championPanel.transform, new Vector2(.5f, .5f), new Vector2(-250, -195), new Vector2(220, 46), () => party.NewMatch(), 20);
+        MakeButton("VER PODIO", championPanel.transform, new Vector2(.5f, .5f), new Vector2(0, -195), new Vector2(220, 46), () => showPodium = true, 20);
+        MakeButton("MENÚ PRINCIPAL", championPanel.transform, new Vector2(.5f, .5f), new Vector2(250, -195), new Vector2(220, 46), () => party.LeaveToMenu(), 20);
+        // 2026-11-21 · podio 3D: mientras se ve la ceremonia, solo una barra abajo.
+        podiumBar = Panel("Barra del podio", root.transform, new Vector2(.5f, 0), new Vector2(0, 46), new Vector2(760, 70), .92f);
+        podiumText = Label("", podiumBar.transform, new Vector2(.5f, .5f), new Vector2(-150, 0), new Vector2(440, 60), 18, cream);
+        MakeButton("VER RESULTADOS", podiumBar.transform, new Vector2(.5f, .5f), new Vector2(240, 0), new Vector2(240, 46), () => showPodium = false, 18);
 
         hint = Label("", root.transform, new Vector2(.5f, 0), new Vector2(0, 10), new Vector2(1000, 22), 13, cream);
         MultiverseUI.Skin(root, MultiverseUI.Mode.Hub);
@@ -1043,6 +1172,9 @@ public sealed class MultiverseHub : MonoBehaviour
     }
 
     Button copyCodeButton;
+    GameObject podiumBar; Text podiumText;
+    bool showPodium;
+    GameObject ceremonyCam; Light spot;
 
     void RefreshUI()
     {
@@ -1058,7 +1190,7 @@ public sealed class MultiverseHub : MonoBehaviour
                 phaseTitle.text = "SALA DE ESPERA"; phaseInfo.text = "Comparte el código " + party.RoomCode + " con tus amigos"; break;
             case PartyPhase.Voting:
                 phaseTitle.text = "¡VOTAD EL MINIJUEGO! · " + secs;
-                phaseInfo.text = me != null && me.Vote >= 0 ? "Has votado " + PartyGames.All[party.Choices[me.Vote]].Title + " · puedes cambiar tu voto" : "Pisa un portal o pulsa 1, 2 o 3";
+                phaseInfo.text = me != null && me.Vote >= 0 ? "Has votado " + PartyGames.All[party.Choices[me.Vote]].Title + " · puedes cambiar tu voto" : MobileControls.Enabled ? "Pisa un portal para votar" : "Pisa un portal o pulsa 1, 2 o 3";
                 break;
             case PartyPhase.Reveal:
                 phaseTitle.text = party.Selected >= 0 ? "¡A JUGAR: " + PartyGames.All[party.Selected].Title + "!" : "¡A JUGAR!";
@@ -1079,7 +1211,8 @@ public sealed class MultiverseHub : MonoBehaviour
             sb.Append("<color=#").Append(col).Append(">■ ").Append(m.Name).Append("</color>")
               .Append(i == party.LocalIndex ? " <size=11>(tú)</size>" : m.Bot ? " <size=11>bot</size>" : "").Append(voted)
               .Append(party.Online && !m.Bot ? " <size=11>" + MultiverseParty.PingTag(m) + "</size>" : "").Append('\n')
-              .Append("<size=13>   <color=#FFD54A>").Append(new string('●', m.Score)).Append("</color><color=#5A6278>").Append(new string('●', Mathf.Max(0, MultiverseParty.WinScore - m.Score))).Append("</color></size>\n");
+              .Append("<size=13>   <color=#FFD54A>").Append(m.Score).Append("</color><color=#AEB8D6> / ").Append(MultiverseParty.WinScore).Append(" pts</color>")
+              .Append(m.LastPoints > 0 && party.Round > 0 ? "  <color=#7CFF8A>(+" + m.LastPoints + ")</color>" : "").Append("</size>\n");
         }
         if (party.Phase == PartyPhase.Lobby)
             for (int i = party.Members.Count; i < party.TargetSize; i++) sb.Append("<color=#8890A8>□ plaza libre (bot)</color>\n\n");
@@ -1128,14 +1261,21 @@ public sealed class MultiverseHub : MonoBehaviour
         }
 
         bool champ = party.Phase == PartyPhase.Champion;
-        championPanel.SetActive(champ);
+        championPanel.SetActive(champ && !showPodium);
+        podiumBar.SetActive(champ && showPodium);
+        if (champ && showPodium)
+        {
+            int cw = Ranking()[0];
+            podiumText.text = "<color=#FFD54A>¡" + party.Members[cw].Name.ToUpperInvariant() + " ES EL CAMPEÓN!</color>\n<size=14>" +
+                PartyProfile.EntranceList[PartyOutfit.EntranceOf(cw)].name + " · " + PartyProfile.DanceList[PartyOutfit.DanceOf(cw)].name + "</size>";
+        }
         if (champ)
         {
             var rank = Ranking(); int w = rank[0];
             championTitle.text = w == party.LocalIndex ? "¡ERES EL CAMPEÓN!" : "¡" + party.Members[w].Name.ToUpperInvariant() + " ES EL CAMPEÓN!";
             var cb = new System.Text.StringBuilder();
             string[] medal = { "1º", "2º", "3º", "4º", "5º", "6º" };
-            string[] shortNames = { "Arena", "Zombi", "Carreras", "Código", "Escape", "Rodillos", "Cavar", "Nave", "Volar", "Golf", "Patata", "Granja", "Reparto", "Atrápalo", "Suelo", "Pintura", "Colina", "Memoria" };
+            string[] shortNames = { "Arena", "Zombi", "Carreras", "Código", "Escape", "Rodillos", "Cavar", "Nave", "Volar", "Golf", "Patata", "Granja", "Reparto", "Atrápalo", "Suelo", "Pintura", "Colina", "Memoria", "Reloj", "Gravedad", "Francotirador", "Cartas", "Muro", "Parkour", "Una bala", "Botón" };
             var titles = party.Titles();
             for (int k = 0; k < rank.Count; k++)
             {
@@ -1154,9 +1294,9 @@ public sealed class MultiverseHub : MonoBehaviour
         }
 
         bool nearPortal = portals.Any(p => p != null && FlatDistance(walker.transform.position, p.Pad) < 4f);
-        hint.text = "WASD mover · Espacio saltar · Clic der. o Q/E cámara · Z/X/C/V gestos · T chat · F empujar · Esc ajustes · " +
-            (party.Phase == PartyPhase.Voting ? (nearPortal ? "¡Pisa el círculo para votar!" : "Camina a un portal o pulsa 1-3 para votar") :
-             party.Phase == PartyPhase.Lobby && party.IsHost ? "Enter: empezar partida" : "Primero a " + MultiverseParty.WinScore + " puntos gana");
+        hint.text = (MobileControls.Enabled ? "Joystick: moverte · arrastra a la derecha: cámara · botones: saltar, empujar, gestos y chat · atrás: ajustes · " : "WASD mover · Espacio saltar · Clic der. o Q/E cámara · Z/X/C/V gestos · B bailar · H o T chat · F empujar · Esc ajustes · ") +
+            (party.Phase == PartyPhase.Voting ? (nearPortal ? "¡Pisa el círculo para votar!" : (MobileControls.Enabled ? "Camina a un portal para votar" : "Camina a un portal o pulsa 1-3 para votar")) :
+             party.Phase == PartyPhase.Lobby && party.IsHost ? (MobileControls.Enabled ? "Toca EMPEZAR para iniciar la partida" : "Enter: empezar partida") : "Primero a " + MultiverseParty.WinScore + " puntos gana");
     }
 }
 
@@ -1164,6 +1304,11 @@ public sealed class MultiverseHub : MonoBehaviour
 public sealed class HubAvatar : MonoBehaviour
 {
     public int Character;
+    public string Outfit = "";
+    public bool Bot;
+    /// <summary>2026-11-21 · baile elegido (gesto B) y animación de la ceremonia del podio (null = normal).</summary>
+    public string DanceClip = "Dance", Ceremony;
+    bool fiestero;
     Animator animator;
     string clip;
     TextMesh label;
@@ -1173,20 +1318,29 @@ public sealed class HubAvatar : MonoBehaviour
     string emoteClip;
     Vector3 velocity;
     static readonly string[] EmoteClips = { "Base Layer.Wave", "Base Layer.Jump", "Base Layer.Duck", "Base Layer.Death" };
-    static readonly float[] EmoteSeconds = { 2.2f, 1.2f, 1.6f, 2.8f };
+    static readonly float[] EmoteSeconds = { 2.2f, 1.2f, 1.6f, 2.8f, 3.2f };
+    // 2026-11-21 · los Fiesteros de juguete (vestuario) tienen sus propias animaciones.
+    static readonly string[] FiesteroEmotes = { "Wave", "Jump", "Victory", "Death", "Dance" };
 
     public void PlayEmote(int id)
     {
-        id = Mathf.Clamp(id, 0, EmoteClips.Length - 1);
-        emoteClip = EmoteClips[id]; emoteUntil = Time.time + EmoteSeconds[id]; clip = null;
+        id = Mathf.Clamp(id, 0, EmoteSeconds.Length - 1);
+        emoteClip = fiestero ? (id == 4 ? DanceClip : FiesteroEmotes[id]) : EmoteClips[Mathf.Min(id, EmoteClips.Length - 1)];
+        emoteUntil = Time.time + EmoteSeconds[id]; clip = null;
     }
 
-    public void PlayHit() { emoteClip = "Base Layer.HitReact"; emoteUntil = Time.time + .6f; clip = null; }
+    public void PlayHit() { emoteClip = fiestero ? "Hit" : "Base Layer.HitReact"; emoteUntil = Time.time + .6f; clip = null; }
 
-    public static HubAvatar Attach(GameObject go, GameObject model, Material atlas, string name, Color color, bool isLocal)
+    public static HubAvatar Attach(GameObject go, GameObject model, Material atlas, string name, Color color, bool isLocal, int member = -1)
     {
         var a = go.AddComponent<HubAvatar>(); a.local = isLocal;
-        var visual = model != null ? PirateArenaVisuals.AddModel(model, go.transform, 1.7f, atlas, false) : null;
+        GameObject visual = null;
+        if (PartyOutfit.Prefab != null)
+        {
+            visual = PartyOutfit.Spawn(go.transform, 1.6f, member, 7919 * (member + 3) + (name ?? "").GetHashCode());
+            a.fiestero = visual != null;
+        }
+        if (visual == null) visual = model != null ? PirateArenaVisuals.AddModel(model, go.transform, 1.7f, atlas, false) : null;
         if (visual != null)
         {
             foreach (var c in visual.GetComponentsInChildren<Collider>()) c.enabled = false;
@@ -1217,7 +1371,9 @@ public sealed class HubAvatar : MonoBehaviour
     {
         if (animator == null) return;
         if (moving && emoteClip != "Base Layer.HitReact") emoteUntil = 0f;
-        string next = Time.time < emoteUntil ? emoteClip : Time.time < celebrateUntil ? "Base Layer.Wave" : air ? "Base Layer.Jump_Idle" : moving ? "Base Layer.Run" : "Base Layer.Idle";
+        string next = fiestero
+            ? (Time.time < emoteUntil ? emoteClip : !moving && !air && Ceremony != null ? Ceremony : Time.time < celebrateUntil ? "Victory" : air ? "Jump" : moving ? "Run" : "Idle")
+            : (Time.time < emoteUntil ? emoteClip : Time.time < celebrateUntil ? "Base Layer.Wave" : air ? "Base Layer.Jump_Idle" : moving ? "Base Layer.Run" : "Base Layer.Idle");
         if (next != clip) { animator.CrossFadeInFixedTime(next, .14f); clip = next; }
     }
 
@@ -1228,6 +1384,36 @@ public sealed class HubAvatar : MonoBehaviour
         else transform.position = Vector3.SmoothDamp(transform.position, pos, ref velocity, .09f);
         transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0, yaw, 0), Time.deltaTime * 12f);
         Animate(moving, false);
+    }
+}
+
+/// <summary>2026-11-21 · Dibujo de reacción encima de un personaje de la plaza: salta, sube y se desvanece.</summary>
+public sealed class HubReactionIcon : MonoBehaviour
+{
+    float t; Transform follow; Vector3 offset;
+    SpriteRenderer sr;
+    static readonly System.Collections.Generic.Dictionary<Texture2D, Sprite> sprites = new System.Collections.Generic.Dictionary<Texture2D, Sprite>();
+    public static void Spawn(Transform follow, Vector3 at, Texture2D tex)
+    {
+        if (!sprites.TryGetValue(tex, out var sprite) || sprite == null)
+            sprites[tex] = sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(.5f, .5f), tex.width);
+        var go = new GameObject("Reacción");
+        var r = go.AddComponent<HubReactionIcon>(); r.follow = follow;
+        r.sr = go.AddComponent<SpriteRenderer>(); r.sr.sprite = sprite; r.sr.sortingOrder = 50;
+        r.offset = new Vector3(Random.Range(-.3f, .3f), 2.9f, 0);
+        go.transform.position = (follow != null ? follow.position : at) + r.offset;
+    }
+    void LateUpdate()
+    {
+        t += Time.deltaTime / 2.4f;
+        var cam = Camera.main;
+        Vector3 basePos = follow != null ? follow.position : transform.position - offset;
+        transform.position = basePos + offset + Vector3.up * (t * 1.4f);
+        if (cam != null) transform.rotation = Quaternion.LookRotation(transform.position - cam.transform.position);
+        float pop = t < .1f ? Mathf.Lerp(.3f, 1.25f, t / .1f) : t < .18f ? Mathf.Lerp(1.25f, 1f, (t - .1f) / .08f) : 1f;
+        transform.localScale = Vector3.one * 1.1f * pop;
+        var c = Color.white; c.a = t < .7f ? 1f : 1f - (t - .7f) / .3f; sr.color = c;
+        if (t >= 1f) Destroy(gameObject);
     }
 }
 

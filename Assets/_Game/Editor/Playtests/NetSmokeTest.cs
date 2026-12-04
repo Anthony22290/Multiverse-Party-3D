@@ -15,7 +15,7 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public static class NetSmokeTest
 {
-    public static Task<string[]> Run() => RunGames(new[] { PartyGames.Mortal, PartyGames.Race, PartyGames.Arena, PartyGames.Zombie, PartyGames.Escape, PartyGames.Rollers, PartyGames.Dig, PartyGames.Ship, PartyGames.Flap, PartyGames.Golf, PartyGames.Potato, PartyGames.Farm, PartyGames.Delivery, PartyGames.Catch, PartyGames.Floor, PartyGames.Paint, PartyGames.Hill, PartyGames.Simon });
+    public static Task<string[]> Run() => RunGames(new[] { PartyGames.Mortal, PartyGames.Race, PartyGames.Arena, PartyGames.Zombie, PartyGames.Escape, PartyGames.Rollers, PartyGames.Dig, PartyGames.Ship, PartyGames.Flap, PartyGames.Golf, PartyGames.Potato, PartyGames.Farm, PartyGames.Delivery, PartyGames.Catch, PartyGames.Floor, PartyGames.Paint, PartyGames.Hill, PartyGames.Simon, PartyGames.Clock, PartyGames.Gravity, PartyGames.Sniper, PartyGames.Cards, PartyGames.Wall });
     /// <summary>Only Rodillos del Calabozo (2026-11-17).</summary>
     public static Task<string[]> Rodillos() => RunGames(new[] { PartyGames.Rollers });
     /// <summary>Only Pico, Pala y Tijera (2026-11-17).</summary>
@@ -33,6 +33,8 @@ public static class NetSmokeTest
     public static Task<string[]> Pintura() => RunGames(new[] { PartyGames.Paint });
     public static Task<string[]> Colina() => RunGames(new[] { PartyGames.Hill });
     public static Task<string[]> Simon() => RunGames(new[] { PartyGames.Simon });
+    /// <summary>Los 5 del 2026-11-21.</summary>
+    public static Task<string[]> Nuevos5() => RunGames(new[] { PartyGames.Clock, PartyGames.Gravity, PartyGames.Sniper, PartyGames.Cards, PartyGames.Wall });
     public static Task<string[]> Nuevos4() => RunGames(new[] { PartyGames.Floor, PartyGames.Paint, PartyGames.Hill, PartyGames.Simon });
 
     static async Task<string[]> RunGames(int[] order)
@@ -131,6 +133,36 @@ public static class NetSmokeTest
                 var d = Object.FindAnyObjectByType<ColinaDirector>();
                 if (d == null) return "sin director";
                 return (d.Net != null && d.State == ColinaDirector.Phase.Playing && (d.Points.Sum() > 0f || d.Players.Max(p => p.transform.position.y) > 1f) ? "OK" : "MAL") + $" fase={d.State} t={d.Elapsed:0}s y máx={d.Players.Max(p => p.transform.position.y):0.0} puntos={string.Join(",", d.Points.Select(p => p.ToString("0")))}";
+            }
+            case PartyGames.Clock:
+            {
+                var d = Object.FindAnyObjectByType<RelojDirector>();
+                if (d == null) return "sin director";
+                return (d.Net != null && d.State != RelojDirector.Phase.Waiting && d.State != RelojDirector.Phase.Countdown ? "OK" : "MAL") + $" fase={d.State} ronda={d.Round} puntos={string.Join(",", d.Points)}";
+            }
+            case PartyGames.Gravity:
+            {
+                var d = Object.FindAnyObjectByType<GravedadDirector>();
+                if (d == null) return "sin director";
+                return (d.Net != null && d.State == GravedadDirector.Phase.Playing && d.Players.Max(p => p.X) > 20f ? "OK" : "MAL") + $" fase={d.State} t={d.Elapsed:0}s x máx={d.Players.Max(p => p.X):0} vivos={d.AliveCount}";
+            }
+            case PartyGames.Sniper:
+            {
+                var d = Object.FindAnyObjectByType<FrancoDirector>();
+                if (d == null) return "sin director";
+                return (d.Net != null && d.Round >= 1 && (d.State == FrancoDirector.Phase.Playing || d.State == FrancoDirector.Phase.Intro || d.State == FrancoDirector.Phase.RoundEnd) ? "OK" : "MAL") + $" fase={d.State} ronda={d.Round} tira={d.SniperSlot} puntos={string.Join(",", d.Points)}";
+            }
+            case PartyGames.Cards:
+            {
+                var d = Object.FindAnyObjectByType<CartasDirector>();
+                if (d == null) return "sin director";
+                return (d.Net != null && d.State == CartasDirector.Phase.Playing && d.PlaySeq > 0 ? "OK" : "MAL") + $" fase={d.State} jugadas={d.PlaySeq} manos={string.Join(",", d.Hands.Select(h => h.Count))}";
+            }
+            case PartyGames.Wall:
+            {
+                var d = Object.FindAnyObjectByType<MuroDirector>();
+                if (d == null) return "sin director";
+                return (d.Net != null && d.State == MuroDirector.Phase.Playing ? "OK" : "MAL") + $" fase={d.State} t={d.Elapsed:0}s paredes={d.WallsPassed} vivos={d.AliveCount}";
             }
             case PartyGames.Simon:
             {

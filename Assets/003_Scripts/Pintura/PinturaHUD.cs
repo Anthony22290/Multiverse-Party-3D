@@ -9,6 +9,7 @@ public sealed class PinturaHUD : MonoBehaviour
 
     void OnGUI()
     {
+        if (MultiversePartyOverlay.CardShown) return;   // 2026-11-25: la tarjeta de puntos de la fiesta va encima
         var d = Director; if (d == null || d.Counts == null) return;
         PartyHud.Begin(new Color(.12f, .08f, .2f, .86f), new Color(1f, .6f, .85f, .9f));
         int total = PinturaDirector.N * PinturaDirector.N;
@@ -36,6 +37,6 @@ public sealed class PinturaHUD : MonoBehaviour
         }
         if (d.State == PinturaDirector.Phase.Finished)
             PartyHud.Results(d.Result, Title, d.Ranking().Select(p => (p.DisplayName, p.Color, Mathf.RoundToInt(d.Counts[p.Slot] * 100f / total) + "% del suelo", p.IsHuman)).ToList());
-        if (d.Paused) PartyHud.Pause(() => d.Paused = false, d.Quit);
+        if (d.Paused && !PartyPauseMenu.IsOpen) PartyHud.Pause(() => d.Paused = false, d.Quit);
     }
 }

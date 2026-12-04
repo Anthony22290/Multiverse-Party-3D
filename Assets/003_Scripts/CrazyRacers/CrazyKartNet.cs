@@ -59,7 +59,7 @@ public sealed class CrazyKartNet : MonoBehaviour
         if (finished.Count == 0) return;
         if (firstFinishAt < 0) firstFinishAt = Time.time;
         bool humansDone = d.Karts.Where(k => k.IsHuman || (k.Puppet && PartyLink.IsRemoteHuman(d.SlotOf(k)))).All(k => k.HasFinished);
-        if (humansDone || finished.Count == d.Karts.Count || Time.time - firstFinishAt > EndAfterFirst)
+        if (finished.Count == d.Karts.Count || Time.time - firstFinishAt > EndAfterFirst)   // 2026-11-21: también esperamos a los bots
         {
             var winner = d.Finishers.Count > 0 ? d.Finishers[0] : null;
             int member = winner != null ? MemberOf(winner) : -1;
@@ -73,6 +73,7 @@ public sealed class CrazyKartNet : MonoBehaviour
         if (Ended) return;
         Ended = true;
         d.EndRace();
+        if (PartyLink.IsHost) d.ReportPlaces();
         PartyLink.FinishMember(winnerMember);
     }
 

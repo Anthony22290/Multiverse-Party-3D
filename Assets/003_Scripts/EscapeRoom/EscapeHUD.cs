@@ -12,7 +12,7 @@ public sealed class EscapeHUD : MonoBehaviour
     public EscapeDirector Director;
     public bool KeypadOpen => keypad != null && keypad.activeSelf;
     public bool PauseOpen => pause != null && pause.activeSelf;
-    public bool InputFree => !KeypadOpen && !PauseOpen;
+    public bool InputFree => !KeypadOpen && !PauseOpen && !PartyPauseMenu.IsOpen;
 
     GameObject root, lobby, play, keypad, pause, results;
     Image crosshair;
@@ -44,7 +44,7 @@ public sealed class EscapeHUD : MonoBehaviour
         if (Director != null && Director.AutoHuman) lobby.SetActive(false);
         MultiverseParty.StripMenus();
         // Party match: no start screen, the team is whoever is in the room (4–6).
-        if (Director != null && MultiverseParty.AutoStart) { lobby.SetActive(false); Director.StartGame(MultiverseParty.CurrentRoster().Count); }
+        if (Director != null) { lobby.SetActive(false); Director.StartGame(MultiverseParty.CurrentRoster().Count); }   // 2026-11-25: sin sala de espera propia, también al abrir la escena suelta
     }
 
     // ------------------------------------------------------------------ building helpers
@@ -150,8 +150,6 @@ public sealed class EscapeHUD : MonoBehaviour
         var outline = notice.gameObject.AddComponent<Outline>(); outline.effectColor = new Color(0, 0, 0, .7f); outline.effectDistance = new Vector2(2, -2);
         countdown = Label("", play.transform, new Vector2(.5f, .5f), new Vector2(0, 30), new Vector2(400, 200), 130, gold, TextAnchor.MiddleCenter, true);
         countdown.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .7f);
-        Label("WASD mover · Ratón mirar · Espacio saltar · E usar lo que apuntas (mantén) · Q soltar · H pedir pista (10 s quieto) · M música · Esc pausa",
-            play.transform, new Vector2(.5f, 0), new Vector2(0, 20), new Vector2(1100, 24), 13, new Color(1, 1, 1, .7f));
 
         // ---- lobby
         lobby = Fullscreen("Sala de espera", root.transform, .45f);
@@ -170,7 +168,7 @@ public sealed class EscapeHUD : MonoBehaviour
         Label("Tú + rivales de la IA (solo marcan tiempos, sin cuerpo)", lc.transform, new Vector2(.5f, .5f), new Vector2(0, -56), new Vector2(500, 24), 14, new Color(text.r, text.g, text.b, .7f));
         MakeButton("¡EMPEZAR!", lc.transform, new Vector2(.5f, .5f), new Vector2(0, -112), new Vector2(280, 62), StartPressed, 26);
         MakeButton("Volver al Hub", lc.transform, new Vector2(.5f, .5f), new Vector2(0, -180), new Vector2(220, 44), () => Director.ReturnToHub(), 18);
-        Label("WASD · Espacio · E usar · Q soltar · Esc pausa", lc.transform, new Vector2(.5f, .5f), new Vector2(0, -230), new Vector2(600, 24), 13, new Color(text.r, text.g, text.b, .6f));
+        Label(MobileText.Fix("WASD · Espacio · E usar · Q soltar · Esc pausa"), lc.transform, new Vector2(.5f, .5f), new Vector2(0, -230), new Vector2(600, 24), 13, new Color(text.r, text.g, text.b, .6f));
 
         // ---- keypad
         keypad = Fullscreen("Teclado", root.transform, .35f);
@@ -355,11 +353,10 @@ public sealed class EscapeHUD : MonoBehaviour
                     }
             if (k.backspaceKey.wasPressedThisFrame && typed.Length > 0) { typed = typed.Substring(0, typed.Length - 1); RefreshKeypad(); }
             if (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) ConfirmKeypad();
-            if (k.escapeKey.wasPressedThisFrame) CloseKeypad();
+            if (MobileControls.BackPressed()) CloseKeypad();
             if (!d.Running) CloseKeypad();
         }
-        else if (k != null && k.escapeKey.wasPressedThisFrame && !lobby.activeSelf && !results.activeSelf) TogglePause();
-        else if (k != null && k.hKey.wasPressedThisFrame && d.InputFree) d.RequestClue();
+        else if (k != null && k.pKey.wasPressedThisFrame && d.InputFree) d.RequestClue();
 
         if (results.activeSelf && Time.unscaledTime >= nextResults) RefreshResults();
         bool inGame = d.State != EscapeDirector.Phase.Lobby;

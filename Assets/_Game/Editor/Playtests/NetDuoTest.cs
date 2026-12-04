@@ -179,6 +179,38 @@ public static class NetDuoTest
         return "";
     }
 
+    /// <summary>2026-11-21 · traje replicado, chat en los dos sentidos y expulsar (en la plaza, tras Setup).</summary>
+    public static async Task<string[]> ChatKick()
+    {
+        report.Clear();
+        var party = MultiverseParty.Instance; if (party == null || !party.Online) return new[] { "FAIL sin sala" };
+        string heard = null; int reaction = -1;
+        System.Action<int, string> onText = (m, t) => { if (m >= 0 && m < party.Members.Count && party.Members[m].Name == "Cliente" && t.StartsWith("recibido")) heard = t; };
+        System.Action<int, int> onReact = (m, id) => { if (m >= 0 && m < party.Members.Count && party.Members[m].Name == "Cliente") reaction = id; };
+        PartyChat.OnText += onText; PartyChat.OnReaction += onReact;
+        try
+        {
+            await Until(() => party.Members.Any(m => !m.Bot && m.Name == "Cliente"), 20f);
+            int gi = party.Members.FindIndex(m => !m.Bot && m.Name == "Cliente");
+            if (gi < 0) return Done("FAIL no hay cliente");
+            var g = party.Members[gi];
+            Add((g.Outfit.Length > 0 ? "PASS" : "FAIL") + " traje del cliente replicado: '" + g.Outfit + "'");
+            party.Say("hola cliente, soy el anfitrión");
+            await Until(() => heard != null && reaction >= 0, 20f);
+            Add((heard != null ? "PASS" : "FAIL") + " chat del cliente recibido: '" + heard + "' · reacción " + (reaction >= 0 ? PartyChat.ReactionNames[reaction] : "ninguna"));
+            int before = party.Runner.ActivePlayers.Count();
+            party.HostKick(gi);
+            await Until(() => party.Runner.ActivePlayers.Count() < before, 10f);
+            bool gone = party.Runner.ActivePlayers.Count() < before;
+            Add((gone && party.Members[gi].Bot ? "PASS" : "FAIL") + $" expulsado: conexiones {before}→{party.Runner.ActivePlayers.Count()} · su sitio es bot={party.Members[gi].Bot} ({party.Members[gi].Name})");
+        }
+        finally { PartyChat.OnText -= onText; PartyChat.OnReaction -= onReact; }
+        await Task.Delay(3000);
+        var probe = Path.GetFullPath("Docs/Claude_Pruebas/Red_cliente.txt");
+        if (File.Exists(probe)) foreach (var l in File.ReadAllLines(probe).Where(l => l.Contains("CHAT") || l.Contains("REACCIÓN") || l.Contains("MENÚ") || l.Contains("ENVIADO") || l.Contains("ERROR"))) Add("cliente: " + l);
+        return report.ToArray();
+    }
+
     /// <summary>Closes only the client build (End() also leaves the party, which has crashed the editor twice).</summary>
     public static string[] KillClient()
     {

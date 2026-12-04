@@ -111,7 +111,7 @@ public sealed class GolfDirector : MonoBehaviour
     void Update()
     {
         var k = Keyboard.current;
-        if (k != null && k.escapeKey.wasPressedThisFrame && (Human == null || Human.State != GolfPlayer.Phase.Charging)) Paused = !Paused;
+        // 2026-11-21: Escape abre el menú de pausa común (PartyPauseMenu)
         if (k != null && k.rKey.wasPressedThisFrame && State == Phase.Finished && !MultiverseParty.InMatch) SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         float dt = Mathf.Min(Time.deltaTime, .1f);
         PhaseTime += dt;
@@ -186,6 +186,7 @@ public sealed class GolfDirector : MonoBehaviour
         WinnerSlot = Players.IndexOf(w);
         Result = "¡GANA " + w.DisplayName.ToUpperInvariant() + " CON " + Total(WinnerSlot) + " GOLPES!";
         Celebrate(); Net?.SendState();
+        PartyRank.Report(Ranking(), p => Players.IndexOf(p), (a, b) => Total(Players.IndexOf(a)) == Total(Players.IndexOf(b)), Players.Count);   // 2026-11-21: mismos golpes = empate
         PartyLink.Finish(WinnerSlot);
     }
 

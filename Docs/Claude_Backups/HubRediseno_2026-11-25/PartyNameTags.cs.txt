@@ -1,0 +1,87 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+/// <summary>
+/// 2026-11-25 · Nombres legibles sobre los personajes, en la plaza y en todos los minijuegos.
+/// Busca los textos 3D llamados "Nombre" y les añade un contorno oscuro y un tamaño que crece con la distancia a la
+/// cámara (en los juegos de cámara alta se veían diminutos). El tuyo ("(tú)" / "TÚ") va un poco más grande.
+/// No cambia el texto de las etiquetas: cada juego sigue escribiendo en ellas como antes.
+/// </summary>
+public sealed class PartyNameTags : MonoBehaviour
+{
+    static PartyNameTags instance;
+    float nextScan;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Install()
+    {
+        if (instance != null) return;
+        var go = new GameObject("Nombres legibles"); DontDestroyOnLoad(go);
+        instance = go.AddComponent<PartyNameTags>();
+        SceneManager.sceneLoaded += (s, m) => instance.nextScan = 0f;
+    }
+
+    void Update()
+    {
+        if (Time.unscaledTime < nextScan) return;
+        nextScan = Time.unscaledTime + 1f;
+        if (!PartyPauseMenu.InGame(SceneManager.GetActiveScene().name)) return;   // solo minijuegos (la plaza ya tiene los suyos)
+        foreach (var t in FindObjectsByType<TextMesh>(FindObjectsSortMode.None))
+            if (t.name == "Nombre" && t.GetComponent<NameTagBoost>() == null && t.GetComponentInParent<NameTagBoost>() == null)
+                t.gameObject.AddComponent<NameTagBoost>();
+    }
+}
+
+public sealed class NameTagBoost : MonoBehaviour
+{
+    TextMesh main;
+    readonly List<TextMesh> outline = new List<TextMesh>();
+    Vector3 baseScale, baseLocal;
+    string shown;
+    float lineHeight;
+
+    void Start()
+    {
+        main = GetComponent<TextMesh>();
+        baseScale = transform.localScale; baseLocal = transform.localPosition;
+        lineHeight = main.characterSize * main.fontSize * .1f;
+        var mr = main.GetComponent<MeshRenderer>(); mr.sortingOrder = 11;
+        float o = main.fontSize * .008f;   // in the text's own units, before characterSize
+        Vector2[] dirs = { new Vector2(o, 0), new Vector2(-o, 0), new Vector2(0, o), new Vector2(0, -o) };
+        foreach (var d in dirs)
+        {
+            var go = new GameObject("Contorno"); go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(d.x * main.characterSize, d.y * main.characterSize, .002f);
+            var t = go.AddComponent<TextMesh>();
+            t.font = main.font; t.fontSize = main.fontSize; t.characterSize = main.characterSize; t.fontStyle = main.fontStyle;
+            t.anchor = main.anchor; t.alignment = main.alignment; t.lineSpacing = main.lineSpacing; t.richText = true;
+            t.color = new Color(0f, 0f, 0f, .8f);
+            var r = go.GetComponent<MeshRenderer>(); r.sharedMaterial = mr.sharedMaterial; r.sortingOrder = 10;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            outline.Add(t);
+        }
+    }
+
+    void LateUpdate()
+    {
+        if (main == null) return;
+        if (main.text != shown)
+        {
+            shown = main.text;
+            string plain = MultiverseUI.NoColorTags(shown);
+            foreach (var t in outline) t.text = plain;
+        }
+        bool visible = main.GetComponent<MeshRenderer>().enabled && main.color.a > .05f;
+        foreach (var t in outline) { t.gameObject.SetActive(visible); var c = t.color; c.a = .8f * main.color.a; t.color = c; }
+
+        var cam = Camera.main; if (cam == null) return;
+        float s = cam.orthographic ? cam.orthographicSize / 5f : Vector3.Distance(cam.transform.position, transform.position) / 9f;
+        s = Mathf.Clamp(s, 1f, 2.6f);
+        if (shown != null && (shown.Contains("(tú)") || shown == "TÚ")) s *= 1.2f;
+        transform.localScale = baseScale * s;
+        // Grow upwards so the bigger name does not sink into the head.
+        float lift = (s - 1f) * lineHeight * .5f;
+        transform.localPosition = baseLocal + (transform.parent != null ? transform.parent.InverseTransformVector(Vector3.up * lift) : Vector3.up * lift);
+    }
+}

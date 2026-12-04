@@ -1,0 +1,187 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+/// <summary>
+/// 2026-11-21 · Perfil guardado en este equipo (PlayerPrefs): nivel, experiencia, monedas, estadísticas por minijuego
+/// y las prendas compradas. Se actualiza solo al acabar cada minijuego y cada partida (MultiverseParty.TrackProfile).
+/// </summary>
+[Serializable]
+public sealed class ProfileData
+{
+    public int Xp, Coins = 150, Minigames, RoundWins, Matches, MatchWins, Podiums, Streak, BestStreak, Messages, Reactions, DailyDays;
+    public int[] GamePlays = new int[32], GameWins = new int[32];
+    public List<string> Owned = new List<string>();
+    public string Outfit = "";
+    public string LastDaily = "";
+}
+
+public static class PartyProfile
+{
+    const string Key = "Multiverse_Perfil";
+    static ProfileData data;
+    public static ProfileData Data { get { if (data == null) Load(); return data; } }
+    /// <summary>Texto de la última recompensa (la tarjeta de resultados lo muestra).</summary>
+    public static string LastReward = "";
+    public static event Action Changed;
+
+    // ------------------------------------------------------------ guardar
+    static void Load()
+    {
+        try { data = JsonUtility.FromJson<ProfileData>(PlayerPrefs.GetString(Key, "")); } catch (Exception) { data = null; }
+        if (data == null) data = new ProfileData();
+        if (data.GamePlays == null || data.GamePlays.Length < 32) data.GamePlays = Grow(data.GamePlays);
+        if (data.GameWins == null || data.GameWins.Length < 32) data.GameWins = Grow(data.GameWins);
+        if (data.Owned == null) data.Owned = new List<string>();
+    }
+    static int[] Grow(int[] a) { var b = new int[32]; if (a != null) Array.Copy(a, b, Mathf.Min(a.Length, 32)); return b; }
+    public static void Save() { PlayerPrefs.SetString(Key, JsonUtility.ToJson(Data)); PlayerPrefs.Save(); Changed?.Invoke(); }
+
+    // ------------------------------------------------------------ nivel
+    public static int XpFor(int level) => 100 + 40 * (level - 1);   // experiencia para pasar de este nivel al siguiente
+    public static int Level { get { int l = 1, xp = Data.Xp; while (xp >= XpFor(l)) { xp -= XpFor(l); l++; } return l; } }
+    public static float LevelProgress(out int into, out int need)
+    {
+        int l = 1, xp = Data.Xp; while (xp >= XpFor(l)) { xp -= XpFor(l); l++; }
+        into = xp; need = XpFor(l); return xp / (float)need;
+    }
+
+    // ------------------------------------------------------------ tienda de prendas
+    // Precio en monedas y nivel mínimo. Lo que no está aquí es gratis (pelos, camiseta, pantalones, zapatillas, colores).
+    static readonly Dictionary<string, (int price, int level)> Shop = new Dictionary<string, (int, int)>
+    {
+        ["Cabeza_Fiesta"] = (40, 1), ["Cabeza_Gorra"] = (50, 1), ["Cabeza_Cono"] = (60, 1), ["Cabeza_Gorro"] = (60, 1), ["Cabeza_Vaquero"] = (90, 2),
+        ["Cabeza_Chef"] = (90, 2), ["Cabeza_Copa"] = (120, 3), ["Cabeza_Conejo"] = (120, 3), ["Cabeza_Auriculares"] = (140, 4), ["Cabeza_Pirata"] = (150, 4),
+        ["Cabeza_Casco"] = (160, 5), ["Cabeza_Mago"] = (180, 6), ["Cabeza_Vikingo"] = (200, 7), ["Cabeza_Dino"] = (220, 8), ["Cabeza_Pollo"] = (220, 8),
+        ["Cabeza_Corona"] = (400, 12),
+        ["Cara_Bigote"] = (40, 1), ["Cara_Payaso"] = (50, 1), ["Cara_GafasSol"] = (60, 1), ["Cara_Antifaz"] = (80, 2), ["Cara_Barba"] = (80, 3),
+        ["Cara_Broma"] = (100, 4), ["Cara_Buceo"] = (120, 5),
+        ["Torso_Hawaiana"] = (80, 1), ["Torso_Sudadera"] = (80, 1), ["Torso_Marinero"] = (90, 2), ["Torso_Chaleco"] = (90, 2), ["Torso_Peto"] = (100, 3),
+        ["Torso_Traje"] = (150, 4), ["Torso_Piloto"] = (150, 5), ["Torso_Heroe"] = (250, 7),
+        ["Cintura_Rinonera"] = (60, 1), ["Cintura_Flotador"] = (120, 3), ["Cintura_Tutu"] = (120, 3), ["Cintura_Campeon"] = (300, 9),
+        ["Pies_Chanclas"] = (40, 1), ["Pies_Botas"] = (50, 1), ["Pies_Patines"] = (160, 5), ["Pies_Pato"] = (180, 6),
+        ["Espalda_Mochila"] = (80, 2), ["Espalda_Capa"] = (150, 4), ["Espalda_Guitarra"] = (180, 5), ["Espalda_Caparazon"] = (200, 6),
+        ["Espalda_Alas"] = (300, 8), ["Espalda_Cohete"] = (400, 10),
+        ["Mano_Globo"] = (60, 1), ["Mano_Baguette"] = (70, 1), ["Mano_Helado"] = (70, 2), ["Mano_Pescado"] = (80, 2), ["Mano_Microfono"] = (100, 3),
+        ["Mano_PolloGoma"] = (120, 4), ["Mano_Varita"] = (160, 6), ["Mano_Martillo"] = (180, 7),
+    };
+
+    public static string Id(string slot, string option) => slot + "_" + option;
+    public static int Price(string slot, string option) => Shop.TryGetValue(Id(slot, option), out var p) ? p.price : 0;
+    public static int LevelNeeded(string slot, string option) => Shop.TryGetValue(Id(slot, option), out var p) ? p.level : 1;
+    public static bool Owns(string slot, string option) => option == "Ninguno" || !Shop.ContainsKey(Id(slot, option)) || Data.Owned.Contains(Id(slot, option));
+    public static int OwnedCount => Shop.Keys.Count(k => Data.Owned.Contains(k));
+    public static int ShopCount => Shop.Count;
+
+    /// <summary>Compra una prenda. Devuelve un texto de error o null si se compró.</summary>
+    public static string Buy(string slot, string option)
+    {
+        if (Owns(slot, option)) return null;
+        int need = LevelNeeded(slot, option), price = Price(slot, option);
+        if (Level < need) return "Necesitas nivel " + need + " (tienes el " + Level + ").";
+        if (Data.Coins < price) return "Te faltan " + (price - Data.Coins) + " monedas. ¡Juega minijuegos para ganar más!";
+        Data.Coins -= price; Data.Owned.Add(Id(slot, option)); Save();
+        return null;
+    }
+
+    /// <summary>Prendas que se desbloquean (por nivel) al llegar a <paramref name="level"/>.</summary>
+    public static List<string> UnlocksAt(int level) => Shop.Where(kv => kv.Value.level == level).Select(kv => CharacterLook.Pretty(kv.Key.Substring(kv.Key.IndexOf('_') + 1))).ToList();
+
+    /// <summary>La siguiente prenda que el nivel aún no deja comprar (para el perfil: «Nivel 6: Sombrero de mago»).</summary>
+    public static string NextUnlock()
+    {
+        int lv = Level;
+        var next = Shop.Where(kv => kv.Value.level > lv).OrderBy(kv => kv.Value.level).FirstOrDefault();
+        return next.Key == null ? "¡Lo tienes todo desbloqueado!" : "Nivel " + next.Value.level + ": " + CharacterLook.Pretty(next.Key.Substring(next.Key.IndexOf('_') + 1));
+    }
+
+    // ------------------------------------------------------------ recompensas
+    static string Reward(int xp, int coins, string why)
+    {
+        int before = Level;
+        Data.Xp += xp; Data.Coins += coins;
+        int after = Level;
+        var sb = new System.Text.StringBuilder("+" + xp + " XP · +" + coins + " monedas" + (why.Length > 0 ? " (" + why + ")" : ""));
+        if (after > before)
+        {
+            int bonus = 50 * (after - before); Data.Coins += bonus;
+            sb.Append("\n<color=#FFD54A>¡SUBES AL NIVEL ").Append(after).Append("! +").Append(bonus).Append(" monedas</color>");
+            var news = Enumerable.Range(before + 1, after - before).SelectMany(UnlocksAt).ToList();
+            if (news.Count > 0) sb.Append("\nNuevo en el vestuario: ").Append(string.Join(", ", news.Take(3)));
+            MultiverseParty.Toast("¡Nivel " + after + "! Mira el vestuario: hay prendas nuevas");
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>Acabó un minijuego en el que jugabas.</summary>
+    public static void OnMinigame(int game, bool won)
+    {
+        var d = Data;
+        d.Minigames++;
+        if (game >= 0 && game < 32) { d.GamePlays[game]++; if (won) d.GameWins[game]++; }
+        int xp = 20, coins = 8; string why = "";
+        if (won) { d.RoundWins++; d.Streak++; d.BestStreak = Mathf.Max(d.BestStreak, d.Streak); xp += 40; coins += 20; why = "¡ganaste!"; }
+        else d.Streak = 0;
+        string today = DateTime.Now.ToString("yyyy-MM-dd");
+        if (d.LastDaily != today) { d.LastDaily = today; d.DailyDays++; coins += 50; why = why.Length > 0 ? why + " + bono diario" : "bono diario"; }
+        LastReward = Reward(xp, coins, why);
+        Save();
+    }
+
+    /// <summary>Acabó la partida (alguien llegó a los puntos). <paramref name="rank"/>: 0 = campeón.</summary>
+    public static void OnMatch(int rank, int players)
+    {
+        var d = Data; d.Matches++;
+        int xp = 50, coins = 25; string why = "partida completa";
+        if (rank == 0) { d.MatchWins++; xp += 150; coins += 80; why = "¡CAMPEÓN!"; }
+        else if (rank <= 2 && players > 3) { d.Podiums++; xp += 60; coins += 30; why = "podio"; }
+        LastReward = Reward(xp, coins, why);
+        Save();
+    }
+
+    public static void CountMessage() { Data.Messages++; Save(); }
+    public static void CountReaction() { Data.Reactions++; Save(); }
+}
+
+/// <summary>2026-11-21 · Tu traje (el del vestuario) y cómo se pone en cualquier Fiestero de la partida.</summary>
+public static class PartyOutfit
+{
+    const string IndexKey = "Multiverse_TrajeIdx";
+    /// <summary>Código por índices (CharacterLook.Encode) de este equipo: es lo que viaja por la red (cabe en 64 letras).</summary>
+    public static string LocalCode
+    {
+        get => PlayerPrefs.GetString(IndexKey, "");
+        set { PlayerPrefs.SetString(IndexKey, value ?? ""); PlayerPrefs.Save(); }
+    }
+
+    static GameObject prefab; static bool loaded;
+    public static GameObject Prefab { get { if (!loaded) { prefab = Resources.Load<GameObject>("PartyCharacters/Fiestero"); loaded = true; } return prefab; } }
+
+    /// <summary>Pone a <paramref name="look"/> el traje elegido por el miembro de la partida (si tiene uno).</summary>
+    public static bool Apply(CharacterLook look, int member)
+    {
+        var p = MultiverseParty.Instance;
+        if (look == null || p == null || member < 0 || member >= p.Members.Count) return false;
+        string code = p.Members[member].Outfit;
+        if (string.IsNullOrEmpty(code)) return false;
+        look.Init(); look.Decode(code); return true;
+    }
+
+    /// <summary>Crea un Fiestero de juguete con el traje de un miembro (o uno al azar repetible si es un bot).</summary>
+    public static GameObject Spawn(Transform parent, float height, int member, int seed)
+    {
+        if (Prefab == null) return null;
+        var go = UnityEngine.Object.Instantiate(Prefab, parent, false); go.name = "Fiestero";
+        var b = PirateArenaVisuals.BoundsOf(go); go.transform.localScale *= height / Mathf.Max(.1f, b.size.y);
+        b = PirateArenaVisuals.BoundsOf(go); go.transform.position += new Vector3(0, parent.position.y - b.min.y, 0);
+        foreach (var c in go.GetComponentsInChildren<Collider>()) UnityEngine.Object.Destroy(c);
+        var anim = go.GetComponentInChildren<Animator>(); if (anim != null) { anim.applyRootMotion = false; anim.cullingMode = AnimatorCullingMode.AlwaysAnimate; }
+        var look = go.GetComponent<CharacterLook>();
+        if (look != null && !Apply(look, member))
+        {
+            var saved = UnityEngine.Random.state; UnityEngine.Random.InitState(seed); look.Init(); look.Randomize(); UnityEngine.Random.state = saved;
+        }
+        return go;
+    }
+}

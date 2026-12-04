@@ -414,6 +414,8 @@ public sealed class SurvivalDirector : MonoBehaviour
         Notify("¡ESCAPASTEIS DE LA CIUDAD!");
         resultsAt = Time.time + 5f;
         var mvp = MostValuable;
+        // 2026-11-21 · el equipo escapó: puestos por la puntuación de cada uno (igual = empate).
+        PartyRank.Report(Team.OrderByDescending(p => p.Score).ToList(), p => p.Slot, (a, b) => a.Score == b.Score, Team.Count);
         PartyLink.Finish(mvp != null ? mvp.Slot : -1);
     }
 
@@ -425,6 +427,7 @@ public sealed class SurvivalDirector : MonoBehaviour
         EscapeAudio.Duck(5f);
         Notify("LOS ZOMBIS OS HAN RODEADO");
         resultsAt = Time.time + 2.5f;
+        PartyRank.Nobody(Team.Count);   // 2026-11-21: si pierde el equipo, nadie puntúa
         PartyLink.Finish(-1);
     }
 

@@ -8,9 +8,13 @@ public static class PartyGames
         public string Scene, Title, Tagline, Description, Image, Mode;
         public Color Color;
         public bool Coop;
+        /// <summary>2026-11-25: solo sin conexión (aún sin parte de red): en partidas en línea no sale.</summary>
+        public bool Local;
+        /// <summary>2026-11-27: juego por equipos (ROJO contra AZUL; los equipos y los puntos los reparte la fiesta).</summary>
+        public bool Team;
     }
 
-    public const int Arena = 0, Zombie = 1, Race = 2, Mortal = 3, Escape = 4, Rollers = 5, Dig = 6, Ship = 7, Flap = 8, Golf = 9, Potato = 10, Farm = 11, Delivery = 12, Catch = 13, Floor = 14, Paint = 15, Hill = 16, Simon = 17;
+    public const int Arena = 0, Zombie = 1, Race = 2, Mortal = 3, Escape = 4, Rollers = 5, Dig = 6, Ship = 7, Flap = 8, Golf = 9, Potato = 10, Farm = 11, Delivery = 12, Catch = 13, Floor = 14, Paint = 15, Hill = 16, Simon = 17, Clock = 18, Gravity = 19, Sniper = 20, Cards = 21, Wall = 22, Parkour = 23, Bullet = 24, Button = 25;
 
     public static readonly Info[] All =
     {
@@ -63,14 +67,91 @@ public static class PartyGames
             Description = "Cada baldosa que pisas se pinta de tu color. Coge los cubos para una salpicadura enorme y empuja a los demás para frenarlos.\nGana: quien tenga más suelo pintado a los 90 s.",
             Image = "PinturaLoca", Mode = "Caos", Color = new Color(.4f, .85f, 1f) },
         new Info { Scene = "ReyColina", Title = "REY DE LA COLINA", Tagline = "¡La corona es mía!",
-            Description = "Un volcán flotante con tres rampas hasta la cima. El primero que llega pinta la bandera de su color y suma 1 punto por segundo… hasta que otro sube y le quita la bandera. Bombas, empujones y caídas al vacío.\nGana: más tiempo con la bandera en 2 minutos.",
+            Description = "Un volcán flotante y tres colinas. Solo una es la zona brillante y cambia cada 20 s. Si estás solo dentro sumas 1 punto por segundo; si hay dos o más, la zona se pone blanca y nadie suma. Bombas, empujones y caídas al vacío.\nGana: más tiempo solo en la zona en 2 minutos.",
             Image = "ReyColina", Mode = "Empujones", Color = new Color(1f, .82f, .3f) },
         new Info { Scene = "MemoriaMusical", Title = "MEMORIA MUSICAL", Tagline = "Simón dice",
             Description = "El tablero toca una secuencia de colores y notas; repítela con las flechas. Cada ronda una nota más y más rápido. Un fallo o quedarse sin tiempo quita una vida (2 vidas).\nGana: el último con vidas.",
             Image = "MemoriaMusical", Mode = "Memoria", Color = new Color(1f, .55f, .95f) },
+        // 2026-11-21
+        new Info { Scene = "TiempoExacto", Title = "TIEMPO EXACTO", Tagline = "¡Para el reloj!",
+            Description = "Aparece un tiempo objetivo y el cronómetro gigante arranca… y se tapa. Pulsa cuando creas que ha pasado justo ese tiempo. El más cercano gana la ronda (5 rondas).\nGana: más puntos de precisión.",
+            Image = "TiempoExacto", Mode = "Precisión", Color = new Color(1f, .82f, .35f) },
+        new Info { Scene = "CarreraGravedad", Title = "GRAVEDAD LOCA", Tagline = "Suelo o techo",
+            Description = "Corres solo por un pasillo: un botón invierte la gravedad y pasas a correr por el techo. Esquiva bloques, pinchos y agujeros. Un minuto, cada vez más rápido.\nGana: el primero en la meta (o el último en pie).",
+            Image = "CarreraGravedad", Mode = "Carrera", Color = new Color(.5f, .85f, 1f) },
+        new Info { Scene = "Francotirador", Title = "FRANCOTIRADOR", Tagline = "Corre o apunta",
+            Description = "Cada ronda uno dispara desde la torre y los demás corren de cobertura en cobertura hasta el círculo rojo para estallar. Todos son francotirador una vez.\nGana: más puntos (llegar +3, abatir +2).",
+            Image = "Francotirador", Mode = "Por turnos", Color = new Color(1f, .5f, .42f) },
+        new Info { Scene = "CartasLocas", Title = "CARTAS LOCAS", Tagline = "Una más, una menos",
+            Description = "Todos a la vez en la mesa: pon tus 10 cartas en los 4 montones del centro, solo si es una más o una menos (13 ↔ 1). Si nadie puede, las barajas ponen cartas nuevas.\nGana: el primero sin cartas.",
+            Image = "CartasLocas", Mode = "Cartas", Color = new Color(.45f, .9f, .55f) },
+        new Info { Scene = "MuroLoco", Title = "MURO LOCO", Tagline = "¡Al hueco!",
+            Description = "Llegan paredes con huecos con forma de figura sobre una plataforma en el vacío. Ponte justo en el hueco o la pared te arrastra y te tira. Cada vez más rápidas.\nGana: el último en pie.",
+            Image = "MuroLoco", Mode = "Esquivar", Color = new Color(.72f, .6f, 1f) },
+        // 2026-11-25
+        new Info { Scene = "ParkourLoco", Title = "PARKOUR LOCO", Tagline = "¡A la meta!",
+            Description = "Carrera de obstáculos en el cielo: piedras con huecos, barra giratoria, vigas, escaleras, plataformas que se mueven, camas elásticas y péndulos. Si caes vuelves al último punto de control.\nGana: el primero en la meta.",
+            Image = "ParkourLoco", Mode = "Carrera", Color = new Color(.5f, .95f, .7f), Local = true },
+        new Info { Scene = "UnaBala", Title = "UNA BALA", Tagline = "Invisibles y armados",
+            Description = "Sala circular. Todos sois invisibles: colócate y apunta con la mira (se para en columnas y cajas). Al acabar el tiempo todos disparan a la vez su única bala; a quien le dan, fuera. La sala se encoge.\nGana: el último en pie.",
+            Image = "UnaBala", Mode = "Puntería", Color = new Color(1f, .5f, .55f), Local = true },
+        new Info { Scene = "BotonCaos", Title = "BOTÓN DEL CAOS", Tagline = "¿Qué pasará?",
+            Description = "Por turnos, cada uno pulsa el botón del centro y pasa algo: caen baldosas, llueven bombas, el suelo es lava, alguien explota, rayos, una barra giratoria, bolas gigantes… o una vida extra. 3 vidas.\nGana: el último con vidas.",
+            Image = "BotonCaos", Mode = "Caos", Color = new Color(1f, .5f, .4f), Local = true },
+        // 2026-11-27 · juegos por equipos (solo sin conexión)
+        new Info { Scene = "2FutbolLoco", Title = "FÚTBOL LOCO", Tagline = "Balón gigante",
+            Description = "Un balón enorme y dos porterías. Empuja el balón tocándolo y chuta fuerte con el acelerón.\nGana: el equipo con más goles en 3 minutos.",
+            Image = "EqFutbolLoco", Mode = "Equipos · Deporte", Color = new Color(0.5f, 1f, 0.55f), Local = true, Team = true },
+        new Info { Scene = "2CapturaBandera", Title = "CAPTURA LA BANDERA", Tagline = "Roba y vuelve",
+            Description = "Roba la bandera rival y llévala a tu base. Si te placan con el acelerón, la sueltas.\nGana: el primer equipo con 3 capturas.",
+            Image = "EqCapturaBandera", Mode = "Equipos · Estrategia", Color = new Color(1f, 0.7f, 0.35f), Local = true, Team = true },
+        new Info { Scene = "2Dominacion", Title = "DOMINACIÓN", Tagline = "3 zonas",
+            Description = "Tres zonas: se pintan del equipo que tenga más gente dentro y cada zona tuya da puntos.\nGana: el primer equipo a 150.",
+            Image = "EqDominacion", Mode = "Equipos · Zonas", Color = new Color(0.75f, 0.6f, 1f), Local = true, Team = true },
+        new Info { Scene = "2Quemados", Title = "QUEMADOS", Tagline = "Balón prisionero",
+            Description = "Cada equipo en su mitad. Coge balones y lánzalos al otro equipo: 2 golpes y fuera.\nGana: el equipo que deje al otro sin nadie.",
+            Image = "EqQuemados", Mode = "Equipos · Puntería", Color = new Color(1f, 0.6f, 0.3f), Local = true, Team = true },
+        new Info { Scene = "2TiraYAfloja", Title = "TIRA Y AFLOJA", Tagline = "¡Machaca!",
+            Description = "Los dos equipos tiran de la misma cuerda sobre el barro. Machaca para tirar; con «¡TIRÓN!» cuenta doble.\nGana: al mejor de 3 rondas.",
+            Image = "EqTiraYAfloja", Mode = "Equipos · Machacar", Color = new Color(0.95f, 0.8f, 0.45f), Local = true, Team = true },
+        new Info { Scene = "2RelevosLocos", Title = "RELEVOS LOCOS", Tagline = "Pasa el testigo",
+            Description = "Corre uno a la vez hasta la bandera y vuelve: salta vallas y barras. El botón de sabotaje acelera las barras del rival.\nGana: el equipo que acabe antes los relevos.",
+            Image = "EqRelevosLocos", Mode = "Equipos · Carrera", Color = new Color(1f, 0.85f, 0.3f), Local = true, Team = true },
+        new Info { Scene = "2Congelados", Title = "CONGELADOS", Tagline = "Pilla-pilla",
+            Description = "Dos mitades: un equipo caza y el otro huye. Si te tocan, te congelas; un compañero a tu lado te salva.\nGana: el equipo con más congelaciones.",
+            Image = "EqCongelados", Mode = "Equipos · Pilla-pilla", Color = new Color(0.55f, 0.9f, 1f), Local = true, Team = true },
+        new Info { Scene = "2VoleiPlaya", Title = "VOLEI PLAYA", Tagline = "¡Que no caiga!",
+            Description = "Toca el balón para pasarlo al otro campo; salta y usa el acelerón para rematar. La sombra dice dónde cae.\nGana: el primer equipo a 10 puntos.",
+            Image = "EqVoleiPlaya", Mode = "Equipos · Deporte", Color = new Color(1f, 0.78f, 0.35f), Local = true, Team = true },
+        new Info { Scene = "2SumoEquipos", Title = "SUMO EN EQUIPO", Tagline = "¡Al agua!",
+            Description = "Empuja a los rivales fuera de la plataforma con el acelerón. El borde se va rompiendo.\nGana: al mejor de 3 rondas.",
+            Image = "EqSumoEquipos", Mode = "Equipos · Empujones", Color = new Color(1f, 0.5f, 0.55f), Local = true, Team = true },
+        new Info { Scene = "2EmpujaElCarro", Title = "EMPUJA EL CARRO", Tagline = "Tarta-bomba",
+            Description = "El carro avanza hacia la base rival si tu equipo tiene más gente a su lado.\nGana: el equipo que lo lleve a la base rival.",
+            Image = "EqEmpujaElCarro", Mode = "Equipos · Zonas", Color = new Color(1f, 0.62f, 0.85f), Local = true, Team = true },
+        new Info { Scene = "2LadronesDeOro", Title = "LADRONES DE ORO", Tagline = "Atraco en equipo",
+            Description = "Lleva lingotes del banco a tu base, roba del montón rival y placa a quien lleve oro.\nGana: el primer equipo con 15 lingotes.",
+            Image = "EqLadronesDeOro", Mode = "Equipos · Estrategia", Color = new Color(1f, 0.82f, 0.25f), Local = true, Team = true },
+        new Info { Scene = "2RemoLoco", Title = "REMO LOCO", Tagline = "Al ritmo",
+            Description = "Rema en la zona verde, una palada por compás. Si todo el equipo acierta: ¡sincronía!\nGana: al mejor de 3 regatas.",
+            Image = "EqRemoLoco", Mode = "Equipos · Ritmo", Color = new Color(0.4f, 0.85f, 1f), Local = true, Team = true },
+        new Info { Scene = "2BaldosasColores", Title = "BALDOSAS DE COLORES", Tagline = "¡Súbete al color!",
+            Description = "Se canta un color: súbete a una baldosa de ese color antes de que caigan las demás.\nGana: el equipo que siga en pie.",
+            Image = "EqBaldosasColores", Mode = "Equipos · Supervivencia", Color = new Color(0.85f, 0.6f, 1f), Local = true, Team = true },
+        new Info { Scene = "2PistolasAgua", Title = "PISTOLAS DE AGUA", Tagline = "¡Empápalos!",
+            Description = "Dispara agua a los rivales: 3 chorros y quedan empapados. Rellena en la fuente de tu base.\nGana: el primer equipo a 25.",
+            Image = "EqPistolasAgua", Mode = "Equipos · Puntería", Color = new Color(0.35f, 0.8f, 1f), Local = true, Team = true },
+        new Info { Scene = "2CombaGigante", Title = "COMBA GIGANTE", Tagline = "¡Salta!",
+            Description = "Una barra gira a ras de suelo en vuestra plataforma: ¡saltadla! 3 vidas. El botón de sabotaje molesta al rival.\nGana: el equipo que siga en pie.",
+            Image = "EqCombaGigante", Mode = "Equipos · Saltar", Color = new Color(0.6f, 1f, 0.6f), Local = true, Team = true },
     };
 
     public static int Count => All.Length;
+    /// <summary>2026-12-03 · ocultos (no borrados): no salen sin conexión ni en «Seleccionar mapas». En línea siguen en la votación.</summary>
+    public static bool Hidden(int game) => game == Zombie || game == Mortal || game == Escape;
+    /// <summary>2026-11-29 · Controles para la tarjeta de «cómo se juega» y la carga: en el móvil, los botones táctiles.</summary>
+    public static string ControlsText(int game) => game < 0 || game >= All.Length ? "" : MobileControls.Enabled ? MobileText.Controls(All[game].Scene) : game < Controls.Length ? Controls[game] : "";
+    public static bool IsTeam(int game) => game >= 0 && game < All.Length && All[game].Team;
 
     /// <summary>Controls shown on the loading screen.</summary>
     public static readonly string[] Controls =
@@ -79,7 +160,7 @@ public static class PartyGames
         "WASD moverte · Clic izq./J golpear · E mantener (instalar pieza / reanimar) · Q soltar pieza · Clic der. o Z/C girar cámara",
         "WASD o flechas conducir · Shift derrapar (mantén para el turbo) · Espacio/F usar objeto · R volver a la pista",
         "WASD moverte · Espacio saltar · Clic der. cámara · E terminal · Q protector · Lee los códigos de los demás",
-        "WASD moverte · Ratón mirar · E usar lo que apuntas (mantén) · Q soltar · H pedir pista (−30 s)",
+        "WASD moverte · Ratón mirar · E usar lo que apuntas (mantén) · Q soltar · P pedir pista (−30 s)",
         "WASD moverte · Espacio o clic izq. SALTAR (rodillo de fuego) · Shift, Ctrl o clic der. AGACHARSE (rodillo de hielo) · Q/E girar cámara",
         "1 PALA (tierra) · 2 PICO (piedra) · 3 TIJERA (hojas) · Clic izq. o Espacio cavar · Rueda cambiar herramienta",
         "WASD moverte · E coger pieza · Q soltar · F / clic izq. empujar · Espacio saltar · Clic der. o Z/C girar cámara",
@@ -91,8 +172,31 @@ public static class PartyGames
         "ESPACIO, clic o E: ¡atrapar! · solo fruta y piña dorada · nunca la bota ni la bomba · pulsar antes del disparo = fuera de ese tiro",
         "WASD moverte · Espacio saltar · las baldosas caen al pisarlas: ¡sigue moviéndote! · cuando no quede suelo, baja al piso de abajo",
         "WASD moverte · Espacio saltar · Shift o clic: empujón (frena al otro) · los cubos de pintura salpican una zona grande",
-        "WASD moverte · Espacio saltar · E o clic izq. lanzar bomba · Shift o clic der. empujón · si caes al vacío reapareces abajo",
+        "WASD moverte · Espacio saltar · mantén E o clic izq. para ver dónde cae la bomba y suelta para lanzarla · Shift o clic der. empujón · si caes al vacío reapareces abajo",
         "↑ rojo · → azul · ↓ verde · ← amarillo (también W D S A, 1 2 3 4 o la cruceta del mando) · primero mira, luego repite",
+        "ESPACIO, clic o A del mando: ¡parar! · una sola pulsación por ronda · el reloj se tapa: cuenta en tu cabeza",
+        "ESPACIO, clic, W/S o A del mando: invertir la gravedad (solo tocando suelo o techo) · corres solo hacia la derecha",
+        "Corredor: WASD moverte · Espacio saltar · Shift acelerón · Francotirador: ratón apuntar · clic der./Shift zoom · clic izq./Espacio disparar",
+        "Clic o toque en una carta (y luego en el montón si cabe en dos) · ←/→ elegir · Espacio jugar · 1-4 montón",
+        "WASD moverte · Espacio saltar · Shift o clic: acelerón · las franjas de color del suelo marcan los huecos de la pared",
+        "WASD moverte · Espacio saltar · Shift o clic: acelerón · las camas elásticas te lanzan arriba · si caes vuelves al último punto de control",
+        "WASD moverte · ratón apuntar (Q/E girar la mira) · el disparo sale solo al acabar el tiempo",
+        "WASD moverte · Espacio saltar · Shift o clic: acelerón · en tu turno súbete al botón del centro",
+        "WASD moverte · Espacio saltar · Shift o clic: acelerón (chute fuerte)",
+        "WASD moverte · Espacio saltar · Shift o clic: acelerón (placaje) · coger y entregar es automático",
+        "WASD moverte · Espacio saltar · Shift o clic: acelerón (empujón)",
+        "WASD moverte · Espacio saltar · E o clic der.: lanzar · Shift o clic: acelerón (esquivar)",
+        "Espacio (o clic): tirar · machaca lo más rápido que puedas",
+        "WASD moverte · Espacio saltar · Shift o clic: acelerón · espera tu turno en la cola",
+        "WASD moverte · Espacio saltar · Shift o clic: acelerón (solo al huir)",
+        "WASD moverte · Espacio saltar · Shift o clic: remate (con el balón alto)",
+        "WASD moverte · Espacio saltar · Shift o clic: acelerón (empujón fuerte)",
+        "WASD moverte · Espacio saltar · Shift o clic: acelerón (empujón)",
+        "WASD moverte · Espacio saltar · Shift o clic: acelerón (placaje) · coger y dejar es automático",
+        "Espacio (o clic): remar · al ritmo de la aguja, sin machacar",
+        "WASD moverte · Espacio saltar · Shift o clic: acelerón (empujón)",
+        "WASD moverte · clic izq. o E: disparar · Shift o clic der.: acelerón · Espacio saltar",
+        "WASD moverte · Espacio saltar · Shift o clic: acelerón",
     };
 
     /// <summary>Tips shown on the loading screen (one at random).</summary>
@@ -114,8 +218,16 @@ public static class PartyGames
         new[] { "Mira bien QUÉ sale antes de pulsar: la bota y la bomba quitan vidas.", "Pulsar antes del disparo te deja fuera de ese tiro.", "La piña dorada vale el doble.", "Tu tiempo de reacción se mide en tu propio ordenador: el lag no cuenta." },
         new[] { "Quedarte quieto es caer: la baldosa se rompe medio segundo después de pisarla.", "No bajes de piso demasiado pronto: arriba hay más sitio.", "Salta los huecos pequeños en vez de rodearlos.", "Si te persiguen, rompe el suelo delante de ellos." },
         new[] { "Pintar sobre el color de otro le quita una baldosa a él y te la da a ti.", "Los cubos salpican mucho: ve a por ellos en cuanto aparezcan.", "Un empujón deja al otro un momento quieto.", "Recorre zonas blancas: valen lo mismo y nadie las defiende." },
-        new[] { "La bandera solo cambia si su dueño NO está arriba: ¡échalo!", "Las bombas vuelan en arco: lánzalas desde la terraza hacia la cima.", "En las rampas no hay barandillas: un empujón allí es una caída segura.", "Tu bandera sigue sumando aunque bajes… hasta que otro suba." },
+        new[] { "Si hay dos en la zona nadie suma: ¡échalo para quedarte solo!", "La zona cambia cada 20 s: mira el aviso y adelántate.", "Mantén la bomba pulsada: el arco y el círculo te enseñan dónde caerá.", "En las rampas no hay barandillas: un empujón allí es una caída segura." },
         new[] { "Di los colores en voz baja mientras los ves: se recuerdan mejor.", "No hace falta ir rápido: el tiempo solo cuenta para desempatar.", "Si todos fallan, nadie pierde vida y se repite la ronda.", "Agrupa las notas de tres en tres." },
+        new[] { "Cuenta «mil uno, mil dos…» mientras el reloj está a la vista para coger el ritmo.", "Dar en el clavo (±0,05 s) vale un punto extra.", "Cada ronda el reloj se tapa antes.", "Si te pasas 4 segundos del objetivo, esa ronda no puntúa." },
+        new[] { "Mira lo que viene en TU lado: si hay un bloque, cambia antes de llegar.", "Solo puedes cambiar tocando el suelo o el techo: no esperes al último momento.", "Si un bloque te frena, la cámara te alcanza: ¡cambia ya!", "Los agujeros del suelo se cruzan por el techo, y al revés." },
+        new[] { "El punto rojo es donde apunta el francotirador: si está cerca, quédate a cubierto.", "Los muros bajos no te tapan del todo.", "Francotirador: espera a que salgan de la cobertura y dispara un poco por delante.", "Usa el acelerón para cruzar los huecos abiertos." },
+        new[] { "Mira los 4 montones a la vez: casi siempre hay alguno donde va tu carta.", "El 13 y el 1 se tocan: un 1 va sobre un 13 y un 13 sobre un 1.", "Si una carta cabe en dos montones, elige el que deje sin jugada a los demás.", "Juega rápido: otro puede cambiar el montón antes que tú." },
+        new[] { "Las franjas de color del suelo te dicen dónde está el hueco.", "Colócate en el centro del hueco y no te muevas.", "En las paredes dobles mira las dos franjas: hay que estar en el cruce.", "Un empujón te saca del hueco: ¡cuidado con los demás!" },
+        new[] { "No saltes al final del borde: salta un pelín antes.", "En la barra giratoria espera a que pase y corre detrás de ella.", "Sobre las plataformas que se mueven, quédate quieto en el centro.", "Los péndulos pasan por el centro: cruza cuando se alejan." },
+        new[] { "Ponte detrás de una columna: las balas no la atraviesan.", "Apunta adonde estaban los demás en la ronda anterior.", "Cambia de sitio cada ronda: los demás apuntarán a donde te vieron.", "Cuando la sala se encoge hay menos escondites." },
+        new[] { "En tu turno corre al botón: si tardas, pierdes una vida.", "Las baldosas que parpadean en rojo van a caer: sal de ellas.", "Con lava, súbete a un bloque alto (salta).", "Si te toca explotar, aléjate de los demás… o acércate a ellos para empujarlos." },
     };
 
     public static string Tip(int game) => game >= 0 && game < Tips.Length ? Tips[game][Random.Range(0, Tips[game].Length)] : "";

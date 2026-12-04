@@ -24,7 +24,11 @@ public sealed class NaveDirector : MonoBehaviour
     public Phase State { get; private set; } = Phase.Waiting;
     public float Countdown { get; private set; } = CountdownSeconds;
     public float Elapsed { get; private set; }
-    public float Remaining => Mathf.Max(0f, RoundSeconds - Elapsed);
+    public const float AfterFirst = 60f;
+    public readonly List<int> Launched = new();
+    float firstLaunchAt = -1f;
+    readonly HashSet<int> shownLaunch = new();
+    public float Remaining => Mathf.Max(0f, Mathf.Min(RoundSeconds, firstLaunchAt >= 0f ? firstLaunchAt + AfterFirst : RoundSeconds) - Elapsed);
     public bool Radar => State == Phase.Running && Elapsed >= RadarAt;
     public readonly List<NavePlayer> Players = new();
     public readonly List<NaveShip> Ships = new();
@@ -60,7 +64,7 @@ public sealed class NaveDirector : MonoBehaviour
         for (int i = 0; i < count; i++)
         {
             int member = PartyLink.Active ? PartyLink.MemberOfSlot(i) : (i < roster.Members.Length ? roster.Members[i] : i);
-            int pad = PartyLink.Active ? Mathf.Max(0, member) % 6 : i;
+            int pad = PartyLink.Active ? Mathf.Max(0, member) % 6 : SpreadPad(i, count);   // 2026-11-25: con 2, 3 o 4 jugadores las naves quedan repartidas, no amontonadas a un lado
             string name = i < roster.Names.Length ? roster.Names[i] : "Jugador " + (i + 1);
             Color color = i < roster.Colors.Length ? roster.Colors[i] : Color.white;
             var shipGo = new GameObject("Nave de " + name); var padPos = NaveVillage.PadPos(pad);
@@ -126,6 +130,9 @@ public sealed class NaveDirector : MonoBehaviour
         return order;
     }
 
+    static readonly int[][] PadSets = { new[] { 0 }, new[] { 0, 3 }, new[] { 0, 2, 4 }, new[] { 0, 1, 3, 4 }, new[] { 0, 1, 2, 3, 4 }, new[] { 0, 1, 2, 3, 4, 5 } };
+    static int SpreadPad(int i, int count) { var set = PadSets[Mathf.Clamp(count, 1, 6) - 1]; return set[Mathf.Clamp(i, 0, set.Length - 1)]; }
+
     public Vector3 SpawnPoint(int slot)
     {
         var pad = Ships[slot].transform.position;
@@ -134,8 +141,9 @@ public sealed class NaveDirector : MonoBehaviour
 
     void Update()
     {
+        foreach (var sh in Ships) if (sh.Count >= NaveKit.Types && State == Phase.Running && shownLaunch.Add(sh.Slot)) { sh.Launch(); NaveAudio.UI("win", sh.Slot == 0 ? .8f : .3f); }
         var k = Keyboard.current;
-        if (k != null && k.escapeKey.wasPressedThisFrame) Paused = !Paused;
+        // 2026-11-21: Escape abre el menú de pausa común (PartyPauseMenu)
         if (k != null && k.rKey.wasPressedThisFrame && State == Phase.Finished && !MultiverseParty.InMatch) SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         float dt = Time.deltaTime;
         if (!IsClient)
@@ -151,7 +159,7 @@ public sealed class NaveDirector : MonoBehaviour
                 case Phase.Running:
                     Elapsed += dt;
                     HostInstalls();
-                    if (Elapsed >= RoundSeconds) Finish(BestShip());
+                    if (Elapsed >= RoundSeconds || (firstLaunchAt >= 0f && Elapsed >= firstLaunchAt + AfterFirst)) Finish(Launched.Count > 0 ? Launched[0] : BestShip());
                     break;
             }
         }
@@ -226,7 +234,13 @@ public sealed class NaveDirector : MonoBehaviour
             ship.Install(piece.Type, p.DisplayName, true); ship.LastInstallAt = Elapsed; Dirty = true;
             FeedLine(p.DisplayName + " montó " + NaveKit.Names[piece.Type] + " (" + ship.Count + "/5)");
             if (p.IsHuman) Notify("¡" + NaveKit.Names[piece.Type] + " montada! " + ship.Count + "/5");
-            if (ship.Count >= NaveKit.Types) { Finish(p.Slot); return; }
+            if (ship.Count >= NaveKit.Types && !Launched.Contains(p.Slot))
+            {
+                // 2026-11-21: la nave despega y la partida sigue hasta que despeguen todas (o se acabe el tiempo).
+                Launched.Add(p.Slot); if (firstLaunchAt < 0f) firstLaunchAt = Elapsed;
+                FeedLine("¡Despega la nave de " + p.DisplayName + "! (" + Launched.Count + "º)");
+                if (Launched.Count >= Players.Count) { Finish(Launched[0]); return; }
+            }
         }
     }
 
@@ -239,6 +253,7 @@ public sealed class NaveDirector : MonoBehaviour
         var w = slot >= 0 ? Players[slot] : null;
         Result = w == null ? "SIN GANADOR" : Ships[slot].Count >= NaveKit.Types ? "¡LA NAVE DE " + w.DisplayName.ToUpperInvariant() + " DESPEGA!" : "¡GANA " + w.DisplayName.ToUpperInvariant() + "! (NAVE MÁS COMPLETA)";
         Celebrate(); Dirty = true; Net?.SendWorld();
+        PartyRank.Report(Ranking(), p => p.Slot, (a, b) => Ships[a.Slot].Count == Ships[b.Slot].Count && Ships[a.Slot].Count < NaveKit.Types, Players.Count);   // 2026-11-21
         PartyLink.Finish(WinnerSlot);
     }
 
@@ -247,7 +262,7 @@ public sealed class NaveDirector : MonoBehaviour
         if (WinnerSlot >= 0 && WinnerSlot < Players.Count)
         {
             Players[WinnerSlot].Celebrating = true;
-            if (Ships[WinnerSlot].Count >= NaveKit.Types) Ships[WinnerSlot].Launch();
+            if (Ships[WinnerSlot].Count >= NaveKit.Types && shownLaunch.Add(WinnerSlot)) Ships[WinnerSlot].Launch();
             MultiverseFX.Rainbow(Ships[WinnerSlot].transform.position + Vector3.up * 2f, 40, 8);
         }
         NaveAudio.UI(WinnerSlot == 0 ? "win" : "lose", .9f); NaveAudio.FadeMusic(.15f); Paused = false;
@@ -304,7 +319,7 @@ public sealed class NaveDirector : MonoBehaviour
         }
     }
 
-    public List<NavePlayer> Ranking() => Players.OrderByDescending(p => p.Slot == WinnerSlot).ThenByDescending(p => Ships[p.Slot].Count).ThenBy(p => Ships[p.Slot].LastInstallAt < 0 ? 9999f : Ships[p.Slot].LastInstallAt).ToList();
+    public List<NavePlayer> Ranking() => Players.OrderByDescending(p => Ships[p.Slot].Count).ThenByDescending(p => p.Slot == WinnerSlot).ThenBy(p => Ships[p.Slot].LastInstallAt < 0 ? 9999f : Ships[p.Slot].LastInstallAt).ToList();
 
     public void Quit()
     {

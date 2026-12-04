@@ -20,7 +20,7 @@ public sealed class MortalCodeTerminalFX : MonoBehaviour
             float a = i * 90 * Mathf.Deg2Rad; b.transform.localPosition = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 1.25f; b.transform.localScale = Vector3.one * .16f;
             b.GetComponent<Renderer>().sharedMaterial = mat;
         }
-        if (t != null && !string.IsNullOrEmpty(t.label))
+        if (false && t != null && !string.IsNullOrEmpty(t.label))   // 2026-11-25: el terminal ya tiene su letrero; esta etiqueta lo duplicaba
         {
             var label = new GameObject("Etiqueta"); label.transform.SetParent(holo, false); label.transform.localPosition = new Vector3(0, .8f, 0);
             var tm = label.AddComponent<TextMesh>(); tm.text = t.label; tm.anchor = TextAnchor.MiddleCenter; tm.fontSize = 48; tm.characterSize = .05f; tm.color = Idle;

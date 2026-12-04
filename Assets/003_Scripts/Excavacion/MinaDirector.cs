@@ -24,7 +24,9 @@ public sealed class MinaDirector : MonoBehaviour
     public Phase State { get; private set; } = Phase.Waiting;
     public float Countdown { get; private set; } = CountdownSeconds;
     public float Elapsed { get; private set; }
-    public float Remaining => Mathf.Max(0f, RoundSeconds - Elapsed);
+    public const float AfterFirst = 45f;
+    float firstArrivalAt = -1f;
+    public float Remaining => Mathf.Max(0f, Mathf.Min(RoundSeconds, firstArrivalAt >= 0f ? firstArrivalAt + AfterFirst : RoundSeconds) - Elapsed);
     public MinaKit.Block[] Seq { get; private set; }
     public readonly List<MinaMiner> Miners = new();
     public MinaMiner Human { get; private set; }
@@ -144,6 +146,7 @@ public sealed class MinaDirector : MonoBehaviour
         sky.transform.rotation = Quaternion.Euler(40f, 20f, 0f); sky.shadows = LightShadows.None;
         var signTm = EscapeKit.Text(root, "¡A CAVAR!", new Vector3(-half - 1.8f, 2.2f, .3f), Vector3.zero, .05f, new Color(1f, .85f, .3f));
         signTm.transform.rotation = Quaternion.identity;
+        signTm.gameObject.SetActive(false);   // 2026-11-25: salía cortado en la esquina, detrás del botón ☰ (y el HUD ya dice ¡A CAVAR!)
     }
 
     static GameObject Cube(Transform parent, Vector3 pos, Vector3 size, Material mat)
@@ -156,7 +159,7 @@ public sealed class MinaDirector : MonoBehaviour
     void Update()
     {
         var k = Keyboard.current;
-        if (k != null && k.escapeKey.wasPressedThisFrame) Paused = !Paused;
+        // 2026-11-21: Escape abre el menú de pausa común (PartyPauseMenu)
         if (k != null && k.rKey.wasPressedThisFrame && State == Phase.Finished && !MultiverseParty.InMatch) SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         float dt = Time.deltaTime;
         if (!IsClient)
@@ -171,8 +174,10 @@ public sealed class MinaDirector : MonoBehaviour
                     break;
                 case Phase.Running:
                     Elapsed += dt;
-                    if (arrivals.Count > 0) Finish(arrivals[0]);
-                    else if (Elapsed >= RoundSeconds) Finish(Miners.OrderByDescending(m => m.Depth).ThenBy(m => m.Mistakes).First());
+                    // 2026-11-21: sigue hasta que lleguen todos (o se acabe el tiempo; tras el primero quedan como mucho 45 s).
+                    if (arrivals.Count >= Miners.Count) Finish(arrivals[0]);
+                    else if (Elapsed >= RoundSeconds || (arrivals.Count > 0 && Elapsed >= firstArrivalAt + AfterFirst))
+                        Finish(arrivals.Count > 0 ? arrivals[0] : Miners.OrderByDescending(m => m.Depth).ThenBy(m => m.Mistakes).First());
                     break;
             }
         }
@@ -186,7 +191,7 @@ public sealed class MinaDirector : MonoBehaviour
     public void OnFinished(MinaMiner m)
     {
         if (!arrivals.Contains(m)) arrivals.Add(m);
-        if (arrivals.Count == 1) { Notify("¡" + m.DisplayName + " llegó al tesoro!"); MultiverseFX.Rainbow(m.transform.position + Vector3.up, 30, 6); }
+        if (arrivals.Count == 1) { firstArrivalAt = Elapsed; Notify("¡" + m.DisplayName + " llegó al tesoro! Los demás tienen " + (int)AfterFirst + " s"); MultiverseFX.Rainbow(m.transform.position + Vector3.up, 30, 6); }
     }
 
     void Finish(MinaMiner winner)
@@ -197,6 +202,7 @@ public sealed class MinaDirector : MonoBehaviour
         Result = winner == null ? "SIN GANADOR" : winner.Finished ? "¡" + winner.DisplayName.ToUpperInvariant() + " ENCONTRÓ EL TESORO!" : "¡GANA " + winner.DisplayName.ToUpperInvariant() + "! (LLEGÓ MÁS HONDO)";
         Celebrate();
         Net?.SendState();
+        PartyRank.Report(Ranking(), m => Miners.IndexOf(m), (a, b) => !a.Finished && !b.Finished && a.Depth == b.Depth, Miners.Count);   // 2026-11-21: por orden de llegada; sin llegar, por profundidad
         PartyLink.Finish(WinnerSlot);
     }
 

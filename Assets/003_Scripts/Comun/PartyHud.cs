@@ -22,6 +22,7 @@ public static class PartyHud
             Small = S(MultiverseUI.BodyFont, 19, TextAnchor.MiddleCenter); Tiny = S(MultiverseUI.BodyFont, 15, TextAnchor.MiddleCenter);
             Left = S(MultiverseUI.BodyFont, 17, TextAnchor.MiddleLeft); Left.wordWrap = false; Left.clipping = TextClipping.Clip;
         }
+        GUI.color = PartyPauseMenu.IsOpen ? Color.clear : Color.white;   // 2026-11-21: el menú de pausa común tapa el HUD
         float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
         GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1));
         W = Screen.width / scale; H = Screen.height / scale;
@@ -29,9 +30,10 @@ public static class PartyHud
 
     public static void Label(Rect r, string text, GUIStyle s, Color c)
     {
-        var old = s.normal.textColor;
-        s.normal.textColor = new Color(0, 0, 0, .75f * c.a); GUI.Label(new Rect(r.x + 3, r.y + 3, r.width, r.height), text, s);
-        s.normal.textColor = c; GUI.Label(r, text, s); s.normal.textColor = old;
+        text = MobileText.Fix(text);   // 2026-11-29: en el móvil, botones en vez de teclas
+        var old = s.normal.textColor; int oldSize = s.fontSize; bool oldWrap = s.wordWrap; MultiverseUI.FitOnGUI(r, text, s);   // 2026-11-21: encoger en vez de cortar o pisar la línea siguiente
+        s.normal.textColor = new Color(0, 0, 0, .6f * c.a * c.a); GUI.Label(new Rect(r.x + 2, r.y + 2, r.width, r.height), MultiverseUI.NoColorTags(text), s);   // 2026-11-25: sombra sin <color> (se veía doble)
+        s.normal.textColor = c; GUI.Label(r, text, s); s.normal.textColor = old; s.fontSize = oldSize; s.wordWrap = oldWrap;
     }
 
     public static void Header(string title, string sub, Color titleColor, bool urgent = false)
@@ -40,6 +42,14 @@ public static class PartyHud
         Label(new Rect(W * .5f - 200, 12, 400, 28), title, Small, titleColor);
         Color c = urgent ? Color.Lerp(Color.white, new Color(1f, .4f, .3f), .5f + .5f * Mathf.Sin(Time.time * 10f)) : Color.white;
         Label(new Rect(W * .5f - 200, 38, 400, 32), sub, Small, c);
+    }
+
+    /// <summary>2026-11-25: cabecera de una sola línea, para los juegos cuyo escenario ya lleva el nombre del juego en grande.</summary>
+    public static void InfoBar(string text, Color color, bool urgent = false)
+    {
+        MultiverseUI.DrawPanel(new Rect(W * .5f - 200, 10, 400, 40), Panel, Edge);
+        Color c = urgent ? Color.Lerp(color, new Color(1f, .4f, .3f), .5f + .5f * Mathf.Sin(Time.time * 10f)) : color;
+        Label(new Rect(W * .5f - 200, 13, 400, 32), text, Small, c);
     }
 
     public static string Clock(float seconds) { int s = Mathf.CeilToInt(Mathf.Max(0f, seconds)); return (s / 60) + ":" + (s % 60).ToString("00"); }
@@ -60,15 +70,11 @@ public static class PartyHud
 
     public static void Feed(List<string> feed) { for (int i = 0; i < feed.Count; i++) Label(new Rect(18, 92 + i * 26, 540, 24), feed[i], Left, new Color(1f, 1f, 1f, 1f - i * .18f)); }
 
-    public static void Countdown(float countdown, Color color, string line1, string line2, string line3)
+    public static void Countdown(float countdown, Color color, string line1, string line2, string line3, float y = .22f)
     {
         int n = Mathf.CeilToInt(countdown);
-        Label(new Rect(0, H * .22f - 60, W, 120), n > 3 ? "¡PREPARADOS!" : n.ToString(), Big, color);
-        var box = new Rect(W * .5f - 410, H * .5f - 10, 820, 104);
-        MultiverseUI.DrawPanel(box, Panel, Edge);
-        Label(new Rect(box.x, box.y + 8, box.width, 30), line1, Small, Color.white);
-        Label(new Rect(box.x, box.y + 38, box.width, 30), line2, Small, new Color(1f, .85f, .6f));
-        Label(new Rect(box.x, box.y + 68, box.width, 30), line3, Tiny, new Color(1, 1, 1, .85f));
+        Label(new Rect(0, H * y - 60, W, 120), n > 3 ? "¡PREPARADOS!" : n.ToString(), n > 3 ? Mid : Big, color);   // 2026-11-25: más abajo, no encima de los títulos del escenario
+        // 2026-11-25: sin cartel de instrucciones; ya se explica en la pantalla de carga y en "Cómo jugar".
     }
 
     public static void Waiting(string text) { MultiverseUI.DrawPanel(new Rect(W * .5f - 260, H * .4f - 40, 520, 80), Panel, Edge); Label(new Rect(W * .5f - 260, H * .4f - 40, 520, 80), text, Mid, Color.white); }

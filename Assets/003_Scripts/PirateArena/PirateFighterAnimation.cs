@@ -52,7 +52,7 @@ public sealed class PirateFighterAnimation : MonoBehaviour
         head = FindBone("Head");
         puppet = gameObject.AddComponent<PirateActivePuppet>();
         if (!puppet.Initialize(fighter, model)) { Destroy(puppet); puppet = null; }
-        else if (fighter.Director == null || fighter.Director.Settings == null || fighter.Director.Settings.softCrew)
+        else if (!PartyOutfit.IsToy(model) && (fighter.Director == null || fighter.Director.Settings == null || fighter.Director.Settings.softCrew))
             PirateCrewStyle.Apply(fighter, puppet.Visual, PirateCrewStyle.IndexFor(fighter.DisplayName));
         SetupRig();
         ragdoll = gameObject.AddComponent<PirateFighterRagdoll>();

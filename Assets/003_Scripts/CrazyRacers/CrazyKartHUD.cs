@@ -44,8 +44,6 @@ public sealed class CrazyKartHUD : MonoBehaviour
         if(FindAnyObjectByType<EventSystem>()==null)new GameObject("EventSystem",typeof(EventSystem),typeof(InputSystemUIInputModule));
         var top=Rect("Panel carrera",canvas.transform,new Vector2(0,1),new Vector2(185,-88),new Vector2(340,150));Panel(top,new Color(.09f,.04f,.2f,.92f));
         status=Label("Posicion y vueltas",top,new Vector2(.5f,.5f),Vector2.zero,new Vector2(325,140),22);
-        var bottom=Rect("Controles",canvas.transform,new Vector2(.5f,0),new Vector2(0,26),new Vector2(1000,40));Panel(bottom,new Color(.09f,.04f,.2f,.9f));
-        Label("Ayuda",bottom,new Vector2(.5f,.5f),Vector2.zero,new Vector2(990,38),17).text="WASD / Flechas  Conducir    SHIFT  Derrapar    ESPACIO / F  Objeto    R  Volver a pista    ESC  Pausa";
         var slot=Rect("Objeto",canvas.transform,new Vector2(0,0),new Vector2(185,155),new Vector2(340,185));Panel(slot,new Color(.24f,.07f,.4f,.92f));
         item=Label("Estado objeto",slot,new Vector2(.5f,.5f),new Vector2(38,30),new Vector2(245,75),20);
         itemSprites=new Sprite[CrazyKartController.ItemCount+1];for(int i=0;i<itemSprites.Length;i++)itemSprites[i]=CrazyKartItemArt.Icon(i);
@@ -109,7 +107,7 @@ public sealed class CrazyKartHUD : MonoBehaviour
         if(previousItem!=player.HeldItem||(wasSpinning&&!player.RouletteSpinning)){previousItem=player.HeldItem;itemFlashUntil=Time.time+.5f;}
         wasSpinning=player.RouletteSpinning;
         itemIcon.rectTransform.localScale=Vector3.one*(1+Mathf.Max(0,itemFlashUntil-Time.time)*.3f);
-        itemHelp.text=player.RouletteSpinning?"Eligiendo objeto…":CrazyKartItemArt.Help[player.HeldItem]+(player.HeldItem==0?"":"\nESPACIO / F para usar");
+        itemHelp.text=player.RouletteSpinning?"Eligiendo objeto…":CrazyKartItemArt.Help[player.HeldItem]+(player.HeldItem==0?"":MobileText.Fix("\nESPACIO / F para usar"));
         bool startNews=Time.time-player.StartResultTime<1.6f;
         banner.text=director.Countdown>3?"PREPARADOS":director.Countdown>0?Mathf.CeilToInt(director.Countdown).ToString():startNews?(player.StartResult>0?"¡SALIDA PERFECTA!":"¡CALADO!"):director.RoundTime<1?"¡SALIDA!":"";
         for(int i=0;i<markers.Length;i++)markers[i].anchoredPosition=Map(director.Karts[i].transform.position);
@@ -133,7 +131,7 @@ public sealed class CrazyKartHUD : MonoBehaviour
         notice.text=director.Finished?"":player.HasFinished?"¡EN META! Esperando a los demás…":director.Net!=null&&!director.Net.Started?PartyLink.WaitingText:director.Countdown>0?"Acelera cuando salga el 1: ¡turbo de salida!":Time.time-player.LastRecoveryTime<1.3f?"DE VUELTA EN PISTA":player.WrongWay?"¡SENTIDO CONTRARIO!":Time.time-player.LapRecordTime<2.5f?"¡RÉCORD DE VUELTA! "+director.RecordLap.ToString("F1")+" s":Time.time<lapNoticeUntil?(player.CurrentLap==director.laps?"¡ÚLTIMA VUELTA!":"VUELTA "+player.CurrentLap):Time.time-player.LastSlipstreamBoost<1f?"¡REBUFO!":player.SlipstreamCharge01>.2f?"REBUFO…":"";
         slipFill.rectTransform.sizeDelta=new Vector2(220*player.SlipstreamCharge01,6);
         slipFill.transform.parent.gameObject.SetActive(player.SlipstreamCharge01>0&&!director.Finished);
-        pausePanel.SetActive(director.Paused);
+        pausePanel.SetActive(director.Paused && !PartyPauseMenu.IsOpen);
         resultPanel.SetActive(director.Finished);
         if(director.Finished)
         {

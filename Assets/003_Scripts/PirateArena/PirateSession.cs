@@ -15,7 +15,8 @@ public sealed class PirateSession : MonoBehaviour
     public PirateArenaDirector Arena { get; private set; }
     public NetworkRunner Runner { get; private set; }
     public PirateNetworkWorld World { get; private set; }
-    public bool MenuOpen { get; private set; } = true;
+    bool menuOpen = true;
+    public bool MenuOpen { get => menuOpen || PartyPauseMenu.IsOpen; private set => menuOpen = value; }
     public bool LocalReady { get; private set; }
     public string Status { get; private set; } = "Juega solo o invita hasta cinco amigos con el código de sala.";
     public string RoomCode { get; private set; } = "";
@@ -37,7 +38,7 @@ public sealed class PirateSession : MonoBehaviour
     public void Initialize(PirateArenaDirector arena)
     {
         Instance = this; Arena = arena; Application.runInBackground = true; Application.targetFrameRate = 60;
-        CreateMenu(); SetMenu(!MultiverseParty.InMatch);
+        CreateMenu(); SetMenu(false);   // 2026-11-25: sin menú propio; la arena empieza directamente (pausa: menú común ☰ / Esc)
         // Online party (2026-11-12): play the same deck as the rest of the party over the party connection.
         if (PartyLink.Active) { gameObject.AddComponent<PirateArenaPartyNet>().Init(this, arena); Status = "Partida en línea de la fiesta."; return; }
         string[] args = Environment.GetCommandLineArgs();
@@ -55,7 +56,6 @@ public sealed class PirateSession : MonoBehaviour
     private void Update()
     {
         Keyboard keys = Keyboard.current; Mouse mouse = Mouse.current;
-        if (keys != null && keys.escapeKey.wasPressedThisFrame && !MultiverseParty.InMatch) SetMenu(!MenuOpen);
         bool readHardware = true;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         readHardware = !TestInputEnabled;
@@ -102,7 +102,7 @@ public sealed class PirateSession : MonoBehaviour
         MenuOpen = open;
         if (!open) LocalReady = true;
         if (open) LatestInput.Drop++;
-        if (panel != null) panel.SetActive(open);
+        if (panel != null) panel.SetActive(false);   // 2026-11-25: el panel antiguo ya no se muestra
         Cursor.lockState = open ? CursorLockMode.None : CursorLockMode.Locked; Cursor.visible = open;
     }
 
@@ -186,7 +186,7 @@ public sealed class PirateSession : MonoBehaviour
     private void HandleShutdown(NetworkRunner runner, ShutdownReason reason)
     {
         if (leaving || runner != Runner) return;
-        Runner = null; World = null; Busy = false; RestoreLocal(); SetMenu(true);
+        Runner = null; World = null; Busy = false; RestoreLocal(); SetMenu(false);
         Status = "Sala cerrada: " + reason + ". Crea otra sala para continuar. No hay migración de anfitrión.";
     }
 

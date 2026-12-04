@@ -31,6 +31,16 @@ public sealed class MobileControls : MonoBehaviour
     public static bool ForcePad;
 
     Keyboard vk; Mouse vm; Gamepad vg;
+
+    /// <summary>2026-11-27 · Esc o el botón ATRÁS de Android en este fotograma. Mira TODOS los teclados: en el móvil el
+    /// teclado «actual» es el táctil (lo forzamos cada fotograma), y la flecha de atrás llega por el teclado real.</summary>
+    public static bool BackPressed()
+    {
+        var devs = InputSystem.devices;
+        for (int i = 0; i < devs.Count; i++)
+            if (devs[i] is Keyboard kb && kb.enabled && kb.escapeKey.wasPressedThisFrame) return true;
+        return false;
+    }
     MobileLayouts.Layout layout = MobileLayouts.Empty;
     string layoutScene = "";
 
@@ -103,6 +113,7 @@ public sealed class MobileControls : MonoBehaviour
         if (layout.Empty) return false;
         if (PartyGameIntro.Holding) return false;
         if (MultiverseSettingsPanel.IsOpen) return false;
+        if (PartyPauseMenu.IsOpen) return false;
         var p = MultiverseParty.Instance;
         if (p != null && (p.Loading || (p.Online && !p.IsHost && !p.Seated))) return false;
         return true;
@@ -217,7 +228,7 @@ public sealed class MobileControls : MonoBehaviour
         else if (f.role == Role.Look)
         {
             // Phone pixels → desktop-like mouse counts, so the game's mouse sensitivity still makes sense.
-            float k = 1500f / Mathf.Max(800f, Screen.width) * layout.LookSpeed;
+            float k = 1500f / Mathf.Max(800f, Screen.width) * layout.LookSpeed * MultiverseSettings.TouchSensitivity / Mathf.Max(.2f, MultiverseSettings.Sensitivity);   // 2026-11-21: sensibilidad táctil propia
             lookDelta += (pos - f.last) * k;
         }
         f.last = pos;

@@ -75,7 +75,7 @@ public sealed class PartyGameIntro : MonoBehaviour
         GUI.Label(new Rect(box.x + 50, box.y + 112, box.width - 100, 120), info.Description.Replace("\n", "\n\n"), body);
         MultiverseUI.DrawPanel(new Rect(box.x + 40, box.y + 252, box.width - 80, 128), new Color(1, 1, 1, .06f), new Color(1, 1, 1, .15f));
         GUI.Label(new Rect(box.x + 40, box.y + 262, box.width - 80, 26), "<color=#FFD54A>CONTROLES</color>", small);
-        GUI.Label(new Rect(box.x + 60, box.y + 292, box.width - 120, 84), (game < PartyGames.Controls.Length ? PartyGames.Controls[game] : "").Replace(" · ", "   ·   "), small);
+        GUI.Label(new Rect(box.x + 60, box.y + 292, box.width - 120, 84), PartyGames.ControlsText(game).Replace(" · ", "   ·   "), small);
         if (!string.IsNullOrEmpty(tip)) GUI.Label(new Rect(box.x + 60, box.y + 392, box.width - 120, 50), "<color=#9BE59B>Consejo:</color> " + tip, small);
         float left = MaxSeconds - (Time.unscaledTime - opened);
         float pulse = .75f + .25f * Mathf.Sin(Time.unscaledTime * 5f);

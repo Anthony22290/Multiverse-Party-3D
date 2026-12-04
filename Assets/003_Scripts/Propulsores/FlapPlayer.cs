@@ -60,6 +60,7 @@ public sealed class FlapPlayer : MonoBehaviour
                     look.colorSel[ropa] = best; look.Apply();
                 }
                 Random.state = saved;
+                PartyOutfit.Apply(look, member);   // 2026-11-21 · el traje del vestuario de cada jugador
             }
             foreach (var r in go.GetComponentsInChildren<Renderer>(true)) if (r.name.StartsWith("Espalda_")) r.gameObject.SetActive(false);   // the jetpack goes on the back
             foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);

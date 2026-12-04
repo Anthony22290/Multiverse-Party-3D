@@ -84,7 +84,7 @@ public sealed class GranjaDirector : MonoBehaviour
         if (!PartyLink.Active || PartyLink.IsHost)
         {
             // Traps in the whole round: 2 with 2–4 players, up to 4 with 6 (one hidden from the start, the rest later).
-            trapsLeft = Mathf.Clamp(count - 2, 2, 4) - 1;
+            trapsLeft = Mathf.Clamp(count - 1, 3, 5) - 1;   // 2026-11-25: una gallina trampa más por partida
             int start = 8 + count * 3;
             for (int i = 0; i < start; i++) SpawnChicken(i == start / 2 ? GranjaChicken.Kind.Trap : GranjaChicken.Kind.Normal, RandomYardPoint());
         }
@@ -105,7 +105,7 @@ public sealed class GranjaDirector : MonoBehaviour
     void Update()
     {
         var k = Keyboard.current;
-        if (k != null && k.escapeKey.wasPressedThisFrame) Paused = !Paused;
+        // 2026-11-21: Escape abre el menú de pausa común (PartyPauseMenu)
         if (k != null && k.rKey.wasPressedThisFrame && State == Phase.Finished && !MultiverseParty.InMatch) SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         float dt = Mathf.Min(Time.deltaTime, .05f);
         if (!IsClient)
@@ -176,7 +176,7 @@ public sealed class GranjaDirector : MonoBehaviour
             nextSpawn = Elapsed + SpawnEvery;
             if (free < cap)
             {
-                bool trap = trapsLeft > 0 && Elapsed > 10f && rng.NextDouble() < .22;
+                bool trap = trapsLeft > 0 && Elapsed > 8f && rng.NextDouble() < .3;   // 2026-11-25: algo más probable (antes .22)
                 if (trap) trapsLeft--;
                 var c = SpawnChicken(trap ? GranjaChicken.Kind.Trap : GranjaChicken.Kind.Normal, rng.NextDouble() < .5 ? Arena.BarnDoor + Vector3.up * .05f : RandomYardPoint());
                 if ((c.transform.position - Arena.BarnDoor).sqrMagnitude < 1f) c.Vel = Vector3.forward * 2.5f;
@@ -443,6 +443,7 @@ public sealed class GranjaDirector : MonoBehaviour
         Result = best >= 0 ? "¡" + Players[best].DisplayName.ToUpperInvariant() + " GANA CON " + Scores[best] + " PUNTOS!" : "SIN GANADOR";
         foreach (var c in Chickens) if (c.Mode == GranjaChicken.State.Carried) { c.Mode = GranjaChicken.State.Free; c.Carrier = -1; }
         Celebrate(); Dirty = true; Net?.SendWorld();
+        PartyRank.Report(Ranking(), p => p.Slot, (a, b) => Scores[a.Slot] == Scores[b.Slot], Players.Count);   // 2026-11-21: mismas gallinas = empate
         PartyLink.Finish(WinnerSlot);
     }
 

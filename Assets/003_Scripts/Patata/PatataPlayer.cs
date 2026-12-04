@@ -9,7 +9,7 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(CharacterController))]
 public sealed class PatataPlayer : MonoBehaviour
 {
-    public const float Speed = 6.4f, HolderSpeed = 7.1f, JumpSpeed = 7f, Gravity = 21f, DashSpeed = 15f, DashTime = .17f, DashCooldown = 2.2f, TrampolineSpeed = 13f, ReceiveStun = .45f;
+    public const float Speed = 6.4f, HolderSpeed = 7.1f, JumpSpeed = 7f, Gravity = 21f, DashSpeed = 15f, DashTime = .17f, DashCooldown = 2.2f, TrampolineSpeed = 13f, ReceiveStun = .95f;   // 2026-11-25: +0,5 s de aturdimiento al recibir la patata
 
     public PatataDirector Director { get; private set; }
     public int Slot { get; private set; }
@@ -57,6 +57,7 @@ public sealed class PatataPlayer : MonoBehaviour
                     look.colorSel[ropa] = best; look.Apply();
                 }
                 Random.state = saved;
+                PartyOutfit.Apply(look, member);   // 2026-11-21 · el traje del vestuario de cada jugador
             }
             foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
         }

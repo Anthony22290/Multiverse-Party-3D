@@ -36,3 +36,9 @@ INFO durante la espera: el hueco sigue siendo bot=True (Rayo)
 PASS recuperó su sitio: hueco 1 · nombre Cliente · puntos 2 (esperados 2)
 INFO REY DE LA COLINA: listos=True · ping invitado 28 ms · invitado en el hueco 1 · se movió 0,0 m · fase Playing · invitado títere=True último dato hace 0,00 s
 PASS Ronda resuelta: Cliente gana REY DE LA COLINA · +1 punto
+PASS Sala CL9297 creada y cliente lanzado (pid 20900)
+PASS Cliente se unió · miembros 2
+PASS Partida iniciada · 4 miembros (2 bots)
+PASS Sala CL2256 creada y cliente lanzado (pid 12160)
+PASS Cliente se unió · miembros 2
+PASS Partida iniciada · 4 miembros (2 bots)

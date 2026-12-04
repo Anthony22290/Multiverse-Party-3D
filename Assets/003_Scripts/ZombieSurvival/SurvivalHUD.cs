@@ -12,7 +12,7 @@ public sealed class SurvivalHUD : MonoBehaviour
 {
     public SurvivalDirector Director;
     public bool PauseOpen => pause != null && pause.activeSelf;
-    public bool InputFree => !PauseOpen;
+    public bool InputFree => !PauseOpen && !PartyPauseMenu.IsOpen;
 
     GameObject root, lobby, play, pause, results, bossPanel, escapePanel;
     Text waveTitle, waveSub, objTitle, objective, hint, promptText, notice, countdown, bossName, resultTitle, resultSub, resultBody, musicLabel, hpText, repairTitle, escapeText;
@@ -42,7 +42,7 @@ public sealed class SurvivalHUD : MonoBehaviour
         if (Director != null && Director.AutoHuman) lobby.SetActive(false);
         MultiverseParty.StripMenus();
         // Party match: no lobby, the team is whoever is in the room (4–6).
-        if (Director != null && MultiverseParty.AutoStart) { lobby.SetActive(false); Director.StartGame(MultiverseParty.CurrentRoster().Count); }
+        if (Director != null) { lobby.SetActive(false); Director.StartGame(MultiverseParty.CurrentRoster().Count); }   // 2026-11-25: sin sala de espera propia, también al abrir la escena suelta
     }
 
     // ------------------------------------------------------------------ building helpers
@@ -172,8 +172,6 @@ public sealed class SurvivalHUD : MonoBehaviour
         var outline = notice.gameObject.AddComponent<Outline>(); outline.effectColor = new Color(0, 0, 0, .7f); outline.effectDistance = new Vector2(2, -2);
         countdown = Label("", play.transform, new Vector2(.5f, .5f), new Vector2(0, 30), new Vector2(400, 200), 130, gold, TextAnchor.MiddleCenter, true);
         countdown.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .7f);
-        Label("WASD mover · Espacio saltar · Clic izq./J golpear · E mantener (instalar / reanimar) · Q soltar pieza · Clic der./Z C girar · M música · Esc pausa",
-            play.transform, new Vector2(.5f, 0), new Vector2(0, 20), new Vector2(1180, 24), 13, new Color(1, 1, 1, .7f));
 
         // ---- lobby
         lobby = Fullscreen("Sala de espera", root.transform, .45f);
@@ -307,7 +305,6 @@ public sealed class SurvivalHUD : MonoBehaviour
             if (k.digit4Key.wasPressedThisFrame || k.numpad4Key.wasPressedThisFrame) { selectedPlayers = 4; RefreshCountButtons(); }
             if (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) StartPressed();
         }
-        else if (k != null && k.escapeKey.wasPressedThisFrame && !results.activeSelf) TogglePause();
 
         hurt = Mathf.MoveTowards(hurt, 0f, Time.unscaledDeltaTime * 1.4f);
         float lowHp = d.Human != null && !d.Human.Downed && d.Human.Health < 30f ? .25f + Mathf.PingPong(Time.unscaledTime, .5f) * .3f : 0f;

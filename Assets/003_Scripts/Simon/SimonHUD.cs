@@ -9,6 +9,7 @@ public sealed class SimonHUD : MonoBehaviour
 
     void OnGUI()
     {
+        if (MultiversePartyOverlay.CardShown) return;   // 2026-11-25: la tarjeta de puntos de la fiesta va encima
         var d = Director; if (d == null || d.Status == null) return;
         PartyHud.Begin(new Color(.12f, .06f, .2f, .86f), new Color(1f, .55f, .95f, .9f));
         string sub = d.State switch
@@ -18,14 +19,14 @@ public sealed class SimonHUD : MonoBehaviour
             _ => "ronda " + d.Round + " · " + d.Length + " notas",
         };
         bool inputTime = (d.State == SimonDirector.Phase.Input || d.State == SimonDirector.Phase.Show) && d.Elapsed >= d.InputStart;
-        PartyHud.Header("MEMORIA MUSICAL", sub, Title, inputTime && d.InputEnd - d.Elapsed < 3f);
+        PartyHud.InfoBar(sub, Title, inputTime && d.InputEnd - d.Elapsed < 3f);   // 2026-11-25: el nombre ya está en el escenario
         PartyHud.Players(d.Ranking().Select(p => (p.DisplayName, p.Color, p.Out ? "fuera" : new string('♥', p.Lives) + (d.Status[p.Slot] == 1 && d.State != SimonDirector.Phase.Show ? " <color=#7CFF8A>bien</color>" : ""), p.Out, p.IsHuman)).ToList());
         PartyHud.Feed(d.Feed);
         if (d.State == SimonDirector.Phase.Waiting) PartyHud.Waiting(d.WaitingText);
         if (d.State == SimonDirector.Phase.Countdown) PartyHud.Countdown(d.Countdown, Title,
             "El tablero toca una secuencia de colores y notas: memorízala y repítela en el mismo orden.",
             "Cada ronda una nota más y un poco más rápido · un fallo o quedarte sin tiempo = pierdes una vida (tienes 2)",
-            "↑ rojo · → azul · ↓ verde · ← amarillo   (también W D S A, 1 2 3 4 o la cruceta del mando)");
+            "↑ rojo · → azul · ↓ verde · ← amarillo   (también W D S A, 1 2 3 4 o la cruceta del mando)", .42f);
         if (d.State != SimonDirector.Phase.Finished) PartyHud.BigText(d.BigText, d.BigColor);
 
         var me = d.Human;
@@ -50,6 +51,6 @@ public sealed class SimonHUD : MonoBehaviour
         }
         if (d.State == SimonDirector.Phase.Finished)
             PartyHud.Results(d.Result, Title, d.Ranking().Select(p => (p.DisplayName, p.Color, (p.Out ? "fuera" : p.Lives + " ♥") + " · " + d.TotalTime[p.Slot].ToString("0.0") + " s", p.IsHuman)).ToList());
-        if (d.Paused) PartyHud.Pause(() => d.Paused = false, d.Quit);
+        if (d.Paused && !PartyPauseMenu.IsOpen) PartyHud.Pause(() => d.Paused = false, d.Quit);
     }
 }

@@ -93,8 +93,13 @@ public sealed class PirateFighter : MonoBehaviour
         // More contact iterations keep six colliding fighters stable during pushes and grabs.
         body.solverIterations = 16;
         body.solverVelocityIterations = 8;
-        GameObject animated = prefab != null ? Resources.Load<GameObject>("PirateCharacters/" + prefab.name) : null;
-        GameObject visual = PirateArenaVisuals.AddModel(animated != null ? animated : prefab, transform, 1.7f, arena.Art.atlas, true);
+        // 2026-11-21 · el Fiestero con el traje del vestuario; misma física, ragdoll y brazos (Torso = Chest).
+        GameObject visual = PartyOutfit.SpawnForSlot(transform, 1.7f, index, true);
+        if (visual == null)
+        {
+            GameObject animated = prefab != null ? Resources.Load<GameObject>("PirateCharacters/" + prefab.name) : null;
+            visual = PirateArenaVisuals.AddModel(animated != null ? animated : prefab, transform, 1.7f, arena.Art.atlas, true);
+        }
         if (visual != null) visual.transform.position += Vector3.down * 0.02f;
         if (visual != null)
         {

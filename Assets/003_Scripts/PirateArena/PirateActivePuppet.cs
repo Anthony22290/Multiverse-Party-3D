@@ -28,6 +28,7 @@ public sealed class PirateActivePuppet : MonoBehaviour
     {
         foreach (Transform item in root.GetComponentsInChildren<Transform>(true))
             if (item.name == bone) return item;
+        if (bone == "Torso") return Find(root, "Chest");   // 2026-11-21 · esqueleto del Fiestero
         return null;
     }
 
@@ -36,6 +37,9 @@ public sealed class PirateActivePuppet : MonoBehaviour
         fighter = owner;
         puppet = Instantiate(animatedModel, animatedModel.transform.parent, false);
         puppet.name = animatedModel.name + " - cuerpo físico";
+        // 2026-11-21 · la copia física del Fiestero lleva el mismo traje (CharacterLook se reinicia al copiarse).
+        var srcLook = animatedModel.GetComponent<CharacterLook>(); var dstLook = puppet.GetComponent<CharacterLook>();
+        if (srcLook != null && dstLook != null) { dstLook.Init(); dstLook.Decode(srcLook.Encode()); }
         var clonedAnimator = puppet.GetComponentInChildren<Animator>();
         if (clonedAnimator != null) clonedAnimator.enabled = false;
         var root = clonedAnimator != null ? clonedAnimator.transform : puppet.transform;

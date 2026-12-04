@@ -91,6 +91,24 @@ dz = lambda s: P(Chest=(0, 10 * s, 8 * s), Head=(0, -6 * s, -10 * s), UpperArm_L
 mid = P(UpperArm_L=(-10, 0, 40), UpperArm_R=(-10, 0, -40), LowerArm_L=(-60, 0, 0), LowerArm_R=(-60, 0, 0), y=0.03)
 clip("Dance", [(0, dz(1)), (10, mid), (20, dz(-1)), (30, mid), (40, dz(1))], True)
 
+# ---------------------------------------------------------------- 2026-11-21 · bailes desbloqueables y aplauso (podio)
+rb = lambda s: P(UpperArm_L=(-90, 0, 8) if s > 0 else (0, 0, 8), LowerArm_L=(-90, 0, 0), UpperArm_R=(0, 0, -8) if s > 0 else (-90, 0, -8), LowerArm_R=(-90, 0, 0),
+                 Head=(0, 28 * s, 0), Chest=(0, 10 * s, 0), y=-0.01)
+clip("Dance_Robot", [(0, rb(1)), (6, rb(1)), (8, rb(-1)), (14, rb(-1)), (16, rb(1))], True)
+fl = lambda s: P(UpperArm_L=(-38 * s, 0, -18 * s + 4), UpperArm_R=(38 * s, 0, -18 * s - 4), LowerArm_L=(-10, 0, 0), LowerArm_R=(-10, 0, 0),
+                 Chest=(0, 0, 9 * s), Head=(0, 0, -7 * s), UpperLeg_L=(0, 0, -6 * s), UpperLeg_R=(0, 0, -6 * s), y=0.0)
+clip("Dance_Floss", [(0, fl(1)), (6, fl(-1)), (12, fl(1)), (18, fl(-1)), (24, fl(1))], True)
+dc = lambda up: P(UpperArm_R=(-20, 0, -150) if up else (-30, 0, 28), LowerArm_R=(0, 0, 0), UpperArm_L=(0, 0, 12), LowerArm_L=(-95, 0, 0),
+                  Chest=(0, -12 if up else 12, -8 if up else 8), Head=(-12 if up else 6, -15 if up else 12, 0),
+                  UpperLeg_L=(-14 if up else 0, 0, 8 if up else 0), LowerLeg_L=(20 if up else 0, 0, 0), y=0.02 if up else -0.03)
+clip("Dance_Disco", [(0, dc(True)), (10, dc(False)), (20, dc(True)), (30, dc(False)), (40, dc(True))], True)
+ck = lambda o: P(UpperArm_L=(30, 0, 95 if o else 15), LowerArm_L=(-140, 0, 0), UpperArm_R=(30, 0, -95 if o else -15), LowerArm_R=(-140, 0, 0),
+                 UpperLeg_L=(-32, 0, 0), UpperLeg_R=(-32, 0, 0), LowerLeg_L=(55, 0, 0), LowerLeg_R=(55, 0, 0), Foot_L=(-22, 0, 0), Foot_R=(-22, 0, 0),
+                 Chest=(18, 0, 0), Head=(-18, 0, 0), y=-0.09 if o else -0.06)
+clip("Dance_Pollo", [(0, ck(True)), (4, ck(False)), (8, ck(True)), (12, ck(False)), (16, ck(True))], True)
+cl = lambda c: P(UpperArm_L=(-80, -30 if c else 0, -40 if c else 30), UpperArm_R=(-80, 30 if c else 0, 40 if c else -30), LowerArm_L=(-55, 0, 0), LowerArm_R=(-55, 0, 0), Head=(-6, 0, 0), y=0.0 if c else 0.015)
+clip("Clap", [(0, cl(True)), (5, cl(False)), (10, cl(True))], True)
+
 # ---------------------------------------------------------------- Carreras: piloto sentado en el kart
 SIT = dict(UpperLeg_L=(-84, 0, 4), UpperLeg_R=(-84, 0, -4), LowerLeg_L=(14, 0, 0), LowerLeg_R=(14, 0, 0), Foot_L=(-20, 0, 0), Foot_R=(-20, 0, 0))
 def K(y=-0.24, **kw):
@@ -113,6 +131,8 @@ win = lambda a: K(UpperArm_R=(-20, 0, -158), LowerArm_R=(0, 0, a), Head=(-12, -8
 kart["Kart_Win"] = ([(0, win(10)), (8, win(-35)), (16, win(10))], True)
 if KART:
     CLIPS.clear(); CLIPS.update(kart)
+else:
+    CLIPS.update(kart)   # 2026-11-21 · el Fiestero también se sienta en los karts de Carreras Locas
 
 def apply_pose(p):
     for pb in arm.pose.bones:

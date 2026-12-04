@@ -53,15 +53,21 @@ public sealed class EscapeActor : MonoBehaviour
         Controller.height = 1.7f; Controller.center = Vector3.up * .85f; Controller.radius = .34f;
         Controller.stepOffset = .3f; Controller.slopeLimit = 50f; Controller.skinWidth = .03f;
 
-        var prefab = Resources.Load<GameObject>("PirateCharacters/Characters_" + model);
-        var atlas = EscapeKit.Art != null ? EscapeKit.Art.characterAtlas : null;
-        GameObject visual = prefab != null ? PirateArenaVisuals.AddModel(prefab, transform, 1.7f, atlas, false) : null;
+        // 2026-11-21 · el Fiestero con el traje del vestuario de cada jugador (los piratas quedan de reserva).
+        GameObject visual = PartyOutfit.SpawnForSlot(transform, 1.6f, slot);
+        bool toy = visual != null;
+        if (!toy)
+        {
+            var prefab = Resources.Load<GameObject>("PirateCharacters/Characters_" + model);
+            var atlas = EscapeKit.Art != null ? EscapeKit.Art.characterAtlas : null;
+            visual = prefab != null ? PirateArenaVisuals.AddModel(prefab, transform, 1.7f, atlas, false) : null;
+        }
         if (visual != null)
         {
             foreach (var c in visual.GetComponentsInChildren<Collider>()) Destroy(c);
             animator = visual.GetComponentInChildren<Animator>();
             if (animator != null) { animator.applyRootMotion = false; animator.cullingMode = AnimatorCullingMode.AlwaysAnimate; }
-            PirateCrewStyle.Apply(this, transform, visual, slot);
+            if (!toy) PirateCrewStyle.Apply(this, transform, visual, slot);
         }
         else
         {

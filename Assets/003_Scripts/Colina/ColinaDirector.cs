@@ -20,6 +20,15 @@ public sealed class ColinaDirector : MonoBehaviour, IMoverHost
     public const float SummitY = 5.6f, SummitR = 3.2f, MidY = 3f, MidIn = 5.4f, MidOut = 9.5f, BaseIn = 12.5f, BaseOut = 19f;
     public const float BombCooldown = 2.2f, BombRadius = 3.3f, BombFuse = 3f, BombGravity = 18f;
     public static readonly float[] PathAngles = { -90f, 30f, 150f };   // front (towards the camera), right, left
+    // 2026-11-25 · Más montañas: además de la cima del volcán hay 3 colinas en la planta baja (entre las rampas).
+    // Solo una es la ZONA activa y cambia cada ZoneSeconds. Si hay uno solo dentro, suma puntos; si hay dos o más,
+    // la zona se pone en blanco y nadie suma hasta que quede uno.
+    public const float ZoneSeconds = 20f, HillR = 2.3f, HillY = 2.2f, HillRing = 15.75f;
+    public static readonly float[] HillAngles = { -30f, 90f, 210f };
+    public static Vector3 HillCenter(int h) => h == 0 ? new Vector3(0, SummitY, 0) : Polar(HillAngles[h - 1], HillRing, HillY);
+    public static float HillRadius(int h) => h == 0 ? SummitR : HillR;
+    public static bool OnHill(Vector3 p, int h) { var c = HillCenter(h); return p.y > c.y - .7f && p.y < c.y + 3f && new Vector2(p.x - c.x, p.z - c.z).magnitude < HillRadius(h) + .1f; }
+    public const int Contested = -2;
 
     [Tooltip("Personaje (Fiestero de juguete con CharacterLook y Animator).")] public GameObject characterPrefab;
     public static bool AutoHuman;
@@ -32,7 +41,10 @@ public sealed class ColinaDirector : MonoBehaviour, IMoverHost
     public readonly List<PartyMover> Players = new();
     public float[] Points { get; private set; }
     public int[] KnockSeq { get; private set; }
-    public int FlagOwner { get; private set; } = -1;   // slot, -1 = nobody yet
+    public int FlagOwner { get; private set; } = -1;   // slot que suma ahora · -1 = nadie · Contested (-2) = disputada
+    public int ActiveHill => State == Phase.Playing || State == Phase.Finished ? HillAt(Elapsed) : 0;
+    public float ZoneLeft => ZoneSeconds - Elapsed % ZoneSeconds;
+    int HillAt(float t) { int n = Mathf.FloorToInt(t / ZoneSeconds); if (n == 0) return 0; var r = new System.Random(unchecked(Seed * 7 + 3)); int h = 0; for (int i = 0; i < n; i++) { int next = r.Next(3); if (next >= h) next++; h = next; } return h; }
     public PartyMover Human { get; private set; }
     public ColinaNet Net { get; private set; }
     public bool IsClient => Net != null && PartyLink.IsClient;
@@ -53,12 +65,13 @@ public sealed class ColinaDirector : MonoBehaviour, IMoverHost
     readonly List<Bomb> bombs = new();
     float[] nextThrow; float[] topSince; int bombSeq;
     readonly Dictionary<PartyMover, float> respawnAt = new();
-    Material flagMat, summitGlow; Light summitLight; Transform cloth; int shownOwner = -2;
+    Material flagMat, summitGlow; Light summitLight; Transform cloth, flagRoot, ringT; int shownOwner = -3, shownHill = -1;
+    readonly Material[] hillGlows = new Material[4];
     Camera cam; Vector3 focus; bool snap = true; float trauma;
 
     public static Vector3 Polar(float deg, float r, float y) => new Vector3(Mathf.Cos(deg * Mathf.Deg2Rad) * r, y, Mathf.Sin(deg * Mathf.Deg2Rad) * r);
     public static bool OnSummit(Vector3 p) => p.y > SummitY - .7f && new Vector2(p.x, p.z).magnitude < SummitR + .1f;
-    public bool AtTop(PartyMover p) => !p.Out && OnSummit(p.transform.position);
+    public bool AtTop(PartyMover p) => !p.Out && OnHill(p.transform.position, ActiveHill);   // 2026-11-25: en la zona activa
     public float BombReady(PartyMover p) => nextThrow == null ? 1f : Mathf.Clamp01(1f - (nextThrow[p.Slot] - Time.time) / BombCooldown);
 
     void Start()
@@ -97,7 +110,7 @@ public sealed class ColinaDirector : MonoBehaviour, IMoverHost
     /// <summary>Ground ring, between the ramps.</summary>
     public static Vector3 SpawnPoint(int member, int count)
     {
-        float a = -90f + 60f + (member % 3) * 120f + (member / 3) * 22f;   // the gaps between the three ramps
+        float a = -30f + (member % 3) * 120f + (member / 3 == 0 ? -44f : 44f);   // 2026-11-25: a los lados de las colinas
         return Polar(a, 16f, .3f);
     }
 
@@ -145,6 +158,21 @@ public sealed class ColinaDirector : MonoBehaviour, IMoverHost
         }
     }
 
+    /// <summary>Rampa recta entre dos puntos (para las colinas).</summary>
+    void RampPts(Transform root, Vector3 s, Vector3 e, float width, Material mat, Material edge)
+    {
+        Vector3 f = e - s; float len = f.magnitude; f /= len;
+        var rot = Quaternion.LookRotation(f, Vector3.up);
+        var go = EscapeKit.Block(root, "Rampa", (s + e) * .5f - rot * Vector3.up * .2f, new Vector3(width, .4f, len + .3f), mat, .05f, true);
+        go.transform.rotation = rot;
+        foreach (var side in new[] { -1f, 1f })
+        {
+            var st = EscapeKit.Block(root, "Borde", (s + e) * .5f + rot * new Vector3(side * (width * .5f - .12f), .02f, 0), new Vector3(.2f, .04f, len), edge, .01f, false);
+            st.transform.rotation = rot;
+        }
+    }
+    GameObject Terrace2(Transform root, int h, Vector3 c) { var t = root.Find("Colina " + h); if (t != null) t.position = new Vector3(c.x, HillY, c.z); return t != null ? t.gameObject : null; }
+
     void BuildWorld()
     {
         var root = new GameObject("Volcán").transform;
@@ -159,6 +187,23 @@ public sealed class ColinaDirector : MonoBehaviour, IMoverHost
             Ramp(root, a, 13.7f, 0f, MidOut - .05f, MidY, 2.6f, wood, edge);   // ends right at the upper edge: no step
             Ramp(root, a, 6.4f, MidY, SummitR - .05f, SummitY, 2.4f, wood, edge);
         }
+        // 2026-11-25 · Las tres colinas de la planta baja, cada una con dos rampas.
+        var hillTop = EscapeKit.Paint(new Color(.95f, .88f, .7f), .1f);
+        for (int h = 1; h <= 3; h++)
+        {
+            var c = HillCenter(h); float ang = HillAngles[h - 1];
+            Terrace(root, "Colina " + h, .01f, HillR, HillY, HillY + .2f, hillTop, rock);
+            Terrace2(root, h, c);
+            foreach (var side in new[] { -1f, 1f })
+            {
+                Vector3 foot = Polar(ang + side * 29f, HillRing, 0f), top = Polar(ang + side * (HillR / HillRing * Mathf.Rad2Deg - .3f), HillRing, HillY);
+                RampPts(root, foot, top, 2.2f, wood, edge);
+            }
+            var glowRing = new GameObject("Aro colina " + h); glowRing.transform.SetParent(root, false); glowRing.transform.position = c + Vector3.up * .03f;
+            hillGlows[h] = EscapeKit.Glow(new Color(.6f, .6f, .65f), .3f);
+            glowRing.AddComponent<MeshFilter>().sharedMesh = RingMesh(HillR - .4f, HillR - .05f, .02f, 40);
+            glowRing.AddComponent<MeshRenderer>().sharedMaterials = new[] { hillGlows[h], hillGlows[h] };
+        }
         // Volcano flavour: rocks hanging under the terraces, palms on the ground ring, clouds far below.
         for (int i = 0; i < 18; i++)
         {
@@ -166,7 +211,7 @@ public sealed class ColinaDirector : MonoBehaviour, IMoverHost
             EscapeKit.Block(root, "Roca colgante", Polar(a, r, -2.4f - (i % 3) * .8f), new Vector3(2.2f, 2.5f + (i % 4), 2.2f), i % 2 == 0 ? rock : rockDark, .4f, false, new Vector3(i * 13f, i * 41f, 180f));
         }
         var trunk = EscapeKit.Paint(new Color(.6f, .45f, .28f), .1f); var leaf = EscapeKit.Paint(new Color(.25f, .65f, .3f), .1f);
-        foreach (var a in new[] { -45f, 75f, 195f, -120f, 105f })
+        foreach (var a in new[] { -62f, 58f, 178f, -120f, 122f })   // 2026-11-25: lejos de las colinas
         {
             var p = Polar(a, 17.6f, 0f);
             EscapeKit.Block(root, "Palmera", p + Vector3.up * 2f, new Vector3(.35f, 4f, .35f), trunk, .05f, true, new Vector3(0, 0, 6f));
@@ -180,13 +225,14 @@ public sealed class ColinaDirector : MonoBehaviour, IMoverHost
         }
         // The flag on the summit and a glowing ring that takes the owner's colour.
         var pole = EscapeKit.Paint(new Color(.92f, .92f, .95f), .6f);
-        EscapeKit.Shape(PrimitiveType.Cylinder, root, "Mástil", new Vector3(0, SummitY + 2.3f, 0), new Vector3(.16f, 2.3f, .16f), pole, false);
-        EscapeKit.Shape(PrimitiveType.Sphere, root, "Bola", new Vector3(0, SummitY + 4.7f, 0), Vector3.one * .32f, EscapeKit.Glow(new Color(1f, .8f, .25f), 1.2f), false);
-        cloth = new GameObject("Bandera").transform; cloth.SetParent(root, false); cloth.position = new Vector3(0, SummitY + 3.95f, 0);
+        flagRoot = new GameObject("Bandera de la zona").transform; flagRoot.SetParent(root, false); flagRoot.position = Vector3.zero;
+        EscapeKit.Shape(PrimitiveType.Cylinder, flagRoot, "Mástil", new Vector3(0, SummitY + 2.3f, 0), new Vector3(.16f, 2.3f, .16f), pole, false);
+        EscapeKit.Shape(PrimitiveType.Sphere, flagRoot, "Bola", new Vector3(0, SummitY + 4.7f, 0), Vector3.one * .32f, EscapeKit.Glow(new Color(1f, .8f, .25f), 1.2f), false);
+        cloth = new GameObject("Bandera").transform; cloth.SetParent(flagRoot, false); cloth.position = new Vector3(0, SummitY + 3.95f, 0);
         flagMat = new Material(EscapeKit.Paint(Color.white, .2f));
         EscapeKit.Block(cloth, "Tela", new Vector3(1.05f, 0, 0), new Vector3(2f, 1.2f, .06f), flagMat, .02f, false);
         var ring = new GameObject("Aro de la cima"); ring.transform.SetParent(root, false); ring.transform.position = new Vector3(0, SummitY + .03f, 0);
-        summitGlow = EscapeKit.Glow(Color.white, .6f);
+        summitGlow = EscapeKit.Glow(Color.white, .6f); hillGlows[0] = summitGlow; ringT = ring.transform;
         ring.AddComponent<MeshFilter>().sharedMesh = RingMesh(SummitR - .45f, SummitR - .05f, .02f, 48);
         ring.AddComponent<MeshRenderer>().sharedMaterials = new[] { summitGlow, summitGlow };
         summitLight = EscapeKit.PointLight(root, new Vector3(0, SummitY + 2.5f, 0), Color.white, 10f, 1.5f);
@@ -198,7 +244,7 @@ public sealed class ColinaDirector : MonoBehaviour, IMoverHost
     void Update()
     {
         var k = Keyboard.current;
-        if (k != null && k.escapeKey.wasPressedThisFrame) Paused = !Paused;
+        // 2026-11-21: Escape abre el menú de pausa común (PartyPauseMenu)
         if (k != null && k.rKey.wasPressedThisFrame && State == Phase.Finished && !MultiverseParty.InMatch) SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         if (!IsClient)
         {
@@ -224,13 +270,71 @@ public sealed class ColinaDirector : MonoBehaviour, IMoverHost
         if (Time.time > bigUntil) BigText = "";
     }
 
+    // 2026-11-26 · Mantén el botón de bomba para ver dónde caerá (arco + círculo); al soltarlo, se lanza.
+    bool aiming; LineRenderer aimLine; Transform aimRing; Material aimRingMat;
+
     void HumanBombInput()
     {
-        var h = Human; if (h == null || h.BotControlled || h.Puppet || !InputFree) return;
+        var h = Human;
+        if (h == null || h.BotControlled || h.Puppet || !InputFree) { aiming = false; ShowAim(null); return; }
         var k = Keyboard.current; var m = Mouse.current; var g = Gamepad.current;
-        bool press = (k != null && (k.eKey.wasPressedThisFrame || k.fKey.wasPressedThisFrame)) || (m != null && m.leftButton.wasPressedThisFrame)
-                  || (g != null && (g.buttonEast.wasPressedThisFrame || g.rightShoulder.wasPressedThisFrame));
-        if (press) TryThrow(h);
+        bool held = (k != null && (k.eKey.isPressed || k.fKey.isPressed)) || (m != null && m.leftButton.isPressed)
+                 || (g != null && (g.buttonEast.isPressed || g.rightShoulder.isPressed));
+#if UNITY_EDITOR
+        held |= UnityEditor.SessionState.GetBool("QA.ColinaAim", false);   // pruebas: apuntar sin teclado
+#endif
+        if (held) aiming = true;
+        else if (aiming) { aiming = false; TryThrow(h); }
+        ShowAim(aiming ? h : null);
+    }
+
+    /// <summary>Same throw the bomb will make, so the preview matches exactly.</summary>
+    Vector3 ThrowVelocity(PartyMover p, out Vector3 origin)
+    {
+        var f = p.transform.forward; f.y = 0; f = f.sqrMagnitude > .01f ? f.normalized : Vector3.forward;
+        origin = p.transform.position + Vector3.up * 1.45f + f * .75f;
+        return f * 10f + Vector3.up * 6.2f + new Vector3(p.Velocity.x, 0, p.Velocity.z) * .4f;
+    }
+
+    void ShowAim(PartyMover p)
+    {
+        if (p == null || State != Phase.Playing) { if (aimLine != null) aimLine.enabled = false; if (aimRing != null) aimRing.gameObject.SetActive(false); return; }
+        if (aimLine == null)
+        {
+            aimLine = new GameObject("Mira de bomba").AddComponent<LineRenderer>();
+            aimLine.material = new Material(Shader.Find("Sprites/Default")); aimLine.widthMultiplier = .09f; aimLine.numCapVertices = 4;
+            aimLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            aimRing = new GameObject("Mira de bomba (zona)").transform;
+            aimRingMat = EscapeKit.Glow(new Color(1f, .55f, .2f), 1.4f);
+            for (int i = 0; i < 24; i++)
+            {
+                float a = i * 15f;
+                var seg = EscapeKit.Shape(PrimitiveType.Cube, aimRing, "Borde", Quaternion.Euler(0, a, 0) * Vector3.forward * BombRadius, new Vector3(.9f, .06f, .12f), aimRingMat, false);
+                seg.transform.localRotation = Quaternion.Euler(0, a + 90f, 0);
+                seg.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            var dot = EscapeKit.Shape(PrimitiveType.Sphere, aimRing, "Centro", Vector3.zero, new Vector3(.45f, .06f, .45f), aimRingMat, false);
+            dot.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+        bool ready = BombReady(p) >= 1f && !p.Stunned;
+        var col = ready ? new Color(1f, .6f, .25f) : new Color(.75f, .75f, .8f);
+        aimLine.startColor = new Color(col.r, col.g, col.b, .95f); aimLine.endColor = new Color(col.r, col.g, col.b, .35f);
+        EscapeKit.SetGlow(aimRingMat, col, ready ? 1.4f + .4f * Mathf.Sin(Time.time * 10f) : .6f);
+        // Simulate the flight like TickBombs does.
+        var vel = ThrowVelocity(p, out var pos);
+        var pts = new List<Vector3> { pos };
+        const float dt = .025f; Vector3 land = pos; bool hitSomething = false;
+        for (float t = 0; t < BombFuse; t += dt)
+        {
+            Vector3 next = pos + vel * dt; vel.y -= BombGravity * dt;
+            if (Physics.Linecast(pos, next, out var hit, ~0, QueryTriggerInteraction.Ignore) && hit.collider.gameObject != p.gameObject)
+            { land = hit.point; pts.Add(land); hitSomething = true; break; }
+            pos = next; pts.Add(pos); land = pos;
+            if (pos.y < VoidY - 2f) break;
+        }
+        aimLine.enabled = true; aimLine.positionCount = pts.Count; aimLine.SetPositions(pts.ToArray());
+        aimRing.gameObject.SetActive(hitSomething);
+        if (hitSomething) aimRing.position = land + Vector3.up * .06f;
     }
 
     void OwnerRules()
@@ -262,20 +366,17 @@ public sealed class ColinaDirector : MonoBehaviour, IMoverHost
 
     void HostFlag(float dt)
     {
+        // 2026-11-25: uno solo en la zona activa suma; dos o más = disputada (blanca, nadie suma); vacía = nadie.
+        int inside = 0; PartyMover only = null;
         foreach (var p in Players)
         {
             bool top = AtTop(p);
             if (top && topSince[p.Slot] < 0f) topSince[p.Slot] = Elapsed;
             if (!top) topSince[p.Slot] = -1f;
+            if (top) { inside++; only = p; }
         }
-        bool ownerHolds = FlagOwner >= 0 && AtTop(Players[FlagOwner]);
-        if (!ownerHolds)
-        {
-            PartyMover taker = null;
-            foreach (var p in Players)
-                if (p.Slot != FlagOwner && topSince[p.Slot] >= 0f && Elapsed - topSince[p.Slot] >= CaptureTime && (taker == null || topSince[p.Slot] < topSince[taker.Slot])) taker = p;
-            if (taker != null) { FlagOwner = taker.Slot; Dirty = true; }
-        }
+        int want = inside >= 2 ? Contested : inside == 1 && Elapsed - topSince[only.Slot] >= CaptureTime ? only.Slot : inside == 1 ? FlagOwner : -1;
+        if (want != FlagOwner) { FlagOwner = want; Dirty = true; }
         if (FlagOwner >= 0)
         {
             float before = Points[FlagOwner];
@@ -287,17 +388,35 @@ public sealed class ColinaDirector : MonoBehaviour, IMoverHost
     void PresentFlag()
     {
         if (cloth != null) cloth.localRotation = Quaternion.Euler(0, Mathf.Sin(Time.time * 1.7f) * 18f + Time.time * 8f % 360f, Mathf.Sin(Time.time * 5f) * 3f);
+        int hill = ActiveHill;
+        if (hill != shownHill)
+        {
+            // The flag, the light and the bright ring move to the new zone; the others go grey.
+            bool first = shownHill < 0; shownHill = hill;
+            var c0 = HillCenter(hill);
+            if (flagRoot != null) flagRoot.position = new Vector3(c0.x, c0.y - SummitY, c0.z);
+            summitLight.transform.position = c0 + Vector3.up * 2.5f;
+            for (int h = 0; h < 4; h++) if (hillGlows[h] != null && h != hill) EscapeKit.SetGlow(hillGlows[h], new Color(.6f, .6f, .65f), .3f);
+            shownOwner = -3;
+            if (!first && State == Phase.Playing)
+            {
+                ColinaAudio.UI("move", .9f); MultiverseFX.Burst(c0 + Vector3.up * 3f, new Color(1f, .85f, .3f), 30, 7);
+                Big(hill == 0 ? "¡LA ZONA VUELVE A LA CIMA!" : "¡LA ZONA CAMBIA DE COLINA!", new Color(1f, .85f, .4f), 1.8f);
+                FeedLine("la zona se mueve");
+            }
+        }
         if (FlagOwner == shownOwner) return;
+        var glow = hillGlows[hill] != null ? hillGlows[hill] : summitGlow;
         var c = FlagOwner >= 0 && FlagOwner < Players.Count ? Players[FlagOwner].Color : Color.white;
-        flagMat.color = c; EscapeKit.SetGlow(summitGlow, c, FlagOwner >= 0 ? 1.6f : .5f); summitLight.color = c; summitLight.intensity = FlagOwner >= 0 ? 3f : 1.5f;
-        if (shownOwner != -2 && FlagOwner >= 0)
+        flagMat.color = c; EscapeKit.SetGlow(glow, c, FlagOwner >= 0 ? 1.6f : FlagOwner == Contested ? 1.2f : .5f); summitLight.color = c; summitLight.intensity = FlagOwner >= 0 ? 3f : 1.5f;
+        if (FlagOwner == Contested && shownOwner >= -1 && shownOwner != -3 && Human != null && AtTop(Human)) Big("¡ZONA DISPUTADA! Nadie suma: échalo", Color.white, 1.4f);
+        if (shownOwner != -3 && FlagOwner >= 0 && FlagOwner != shownOwner)
         {
             var o = Players[FlagOwner];
             ColinaAudio.UI("move", .8f);
             MultiverseFX.Burst(new Vector3(0, SummitY + 4f, 0), c, 30, 7);
-            FeedLine(o.DisplayName + " planta su bandera en la cima");
-            if (o.IsHuman) Big("¡LA BANDERA ES TUYA! Aguanta arriba", new Color(1f, .85f, .4f), 1.8f);
-            else if (shownOwner >= 0 && shownOwner < Players.Count && Players[shownOwner].IsHuman) Big("¡" + o.DisplayName.ToUpperInvariant() + " TE HA QUITADO LA BANDERA!", new Color(1f, .55f, .45f), 1.8f);
+            FeedLine(o.DisplayName + " tiene la zona");
+            if (o.IsHuman) Big("¡LA ZONA ES TUYA! Aguanta dentro", new Color(1f, .85f, .4f), 1.6f);
         }
         shownOwner = FlagOwner;
     }
@@ -309,9 +428,7 @@ public sealed class ColinaDirector : MonoBehaviour, IMoverHost
     {
         if (p == null || p.Puppet || p.Out || p.Stunned || State != Phase.Playing || Time.time < nextThrow[p.Slot]) return false;
         nextThrow[p.Slot] = Time.time + BombCooldown;
-        var f = p.transform.forward; f.y = 0; f = f.sqrMagnitude > .01f ? f.normalized : Vector3.forward;
-        var origin = p.transform.position + Vector3.up * 1.45f + f * .75f;
-        var vel = f * 10f + Vector3.up * 6.2f + new Vector3(p.Velocity.x, 0, p.Velocity.z) * .4f;
+        var vel = ThrowVelocity(p, out var origin);
         int id = (p.Member + 1) * 100000 + (++bombSeq);
         SpawnBomb(id, p.Slot, origin, vel);
         Net?.SendBomb(id, p.Slot, origin, vel);
@@ -412,6 +529,7 @@ public sealed class ColinaDirector : MonoBehaviour, IMoverHost
         State = Phase.Finished; WinnerSlot = best;
         Result = best >= 0 ? "¡" + Players[best].DisplayName.ToUpperInvariant() + " ES EL REY DE LA COLINA!" : "SIN GANADOR";
         Celebrate(); Dirty = true; Net?.SendWorld();
+        PartyRank.Report(Ranking(), p => p.Slot, (a, b) => Mathf.FloorToInt(Points[a.Slot]) == Mathf.FloorToInt(Points[b.Slot]), Players.Count);   // 2026-11-21
         PartyLink.Finish(WinnerSlot);
     }
 
@@ -428,7 +546,7 @@ public sealed class ColinaDirector : MonoBehaviour, IMoverHost
     void LateUpdate()
     {
         if (cam == null) return;
-        Vector3 summit = new Vector3(0, SummitY - 1f, 0);
+        Vector3 summit = HillCenter(ActiveHill) + Vector3.down;   // 2026-11-25: la zona activa
         Vector3 want; float dist = 23f; var h = Human;
         if (State == Phase.Finished && WinnerSlot >= 0) { want = Players[WinnerSlot].transform.position; dist = 12f; }
         else if (State != Phase.Playing || h == null || h.Out) { want = new Vector3(0, 2f, -2f); dist = 34f; }

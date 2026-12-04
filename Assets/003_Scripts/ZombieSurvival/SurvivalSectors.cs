@@ -73,7 +73,8 @@ public sealed class SurvivalCache : MonoBehaviour
         bar.localScale = new Vector3(armed && !opened ? 2f * progress : 0f, .15f, .15f);
     }
     void OnGUI()
-    {   // edge-of-screen pointer to the guarded part
+    {
+        if (MultiversePartyOverlay.CardShown) return;   // 2026-11-25: la tarjeta de puntos de la fiesta va encima   // edge-of-screen pointer to the guarded part
         if (!Armed || Opened || director == null || director.Human == null || director.View == null) return;
         var cam = director.View.GetComponent<Camera>(); if (cam == null) return;
         Vector3 sp = cam.WorldToScreenPoint(Position + Vector3.up * 2); bool behind = sp.z < 0; if (behind) sp = -sp;

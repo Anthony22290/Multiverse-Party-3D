@@ -8,11 +8,11 @@ public sealed class MortalCodeHUD : MonoBehaviour
 {
     public MortalCodeDirector Director;
     public bool TerminalOpen => terminalPanel!=null && terminalPanel.activeSelf;
-    public bool MenuOpen => menu!=null && menu.activeSelf;
+    public bool MenuOpen => (menu!=null && menu.activeSelf) || PartyPauseMenu.IsOpen;
     Font font;
     Transform root;
     UnityEngine.UI.Text status,notice,hint,entry,terminalTitle,response,results,protection;
-    GameObject terminalPanel,menu,resultPanel;
+    GameObject terminalPanel,menu,resultPanel,noticePanel,protectionPanel;
     MortalCodeTerminal terminal;
     string digits="";
     UnityEngine.UI.Text notebook,feed; MortalCodeActor flashTarget; float flashUntil;
@@ -47,8 +47,11 @@ public sealed class MortalCodeHUD : MonoBehaviour
         if(EventSystem.current==null)new GameObject("EventSystem",typeof(EventSystem),typeof(InputSystemUIInputModule));
         var top=Panel("Estado",new(.5f,1),new(0,-43),new(850,68));
         status=Text("",top.transform,new(.5f,.5f),Vector2.zero,new(830,60),24,paper);
-        protection=Text("",root,new(1,1),new(-120,-100),new(230,58),18,cyan);
-        notice=Text("",root,new(.5f,1),new(0,-117),new(850,62),22,cyan);
+        // 2026-11-25: aviso y protector con fondo, para que no se mezclen con los letreros de la ciudad.
+        protectionPanel=Panel("Protector",new(1,1),new(-135,-108),new(240,40));
+        protection=Text("",protectionPanel.transform,new(.5f,.5f),Vector2.zero,new(230,36),17,cyan);
+        noticePanel=Panel("Aviso",new(.5f,1),new(0,-118),new(860,66));
+        notice=Text("",noticePanel.transform,new(.5f,.5f),Vector2.zero,new(850,62),21,cyan);
         var book=Panel("Libreta",new(0,.5f),new(135,30),new(250,270));
         Text("LIBRETA DE CÓDIGOS",book.transform,new(.5f,1),new(0,-22),new(230,30),18,cyan);
         notebook=Text("",book.transform,new(.5f,.5f),new(0,-15),new(225,215),19,paper);notebook.alignment=TextAnchor.UpperLeft;
@@ -102,10 +105,12 @@ public sealed class MortalCodeHUD : MonoBehaviour
         bool use=Director.CanUse(p,nearby);
         hint.text=!p.Alive?"ELIMINADO · Observando la partida · TAB cambiar jugador · ESC menú":
             use?"E · USAR "+nearby.label+"    |    Introduce un código rival que hayas visto":
-            "WASD mover · ESPACIO saltar · RATÓN DERECHO cámara · Q protector · R mantener para volver · M sonido · ESC menú";
+            "";
+        hint.transform.parent.gameObject.SetActive(!string.IsNullOrEmpty(hint.text));
+        noticePanel.SetActive(!string.IsNullOrEmpty(notice.text));   // 2026-11-25: sin barra fija de controles
         if(k!=null)
         {
-            if(k.escapeKey.wasPressedThisFrame){if(TerminalOpen)CloseTerminal();else if(!Director.Finished)menu.SetActive(!MenuOpen);}
+            if(MobileControls.BackPressed()){if(TerminalOpen)CloseTerminal();}   // 2026-11-21: el menú es el común (PartyPauseMenu)
             if(k.eKey.wasPressedThisFrame && !MenuOpen){if(TerminalOpen)CloseTerminal();else if(use)OpenTerminal(nearby);}
             if(TerminalOpen){if(k.backspaceKey.wasPressedThisFrame)Backspace();if(k.enterKey.wasPressedThisFrame||k.numpadEnterKey.wasPressedThisFrame)Submit();}
             else if(Director.Finished && k.enterKey.wasPressedThisFrame)Director.Restart();

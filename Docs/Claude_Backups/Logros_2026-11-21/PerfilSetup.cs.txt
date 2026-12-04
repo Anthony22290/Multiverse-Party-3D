@@ -1,0 +1,77 @@
+#if UNITY_EDITOR
+using System.Linq;
+using System.Text;
+using UnityEditor;
+using UnityEngine;
+
+/// <summary>
+/// 2026-11-21 · Perfil y vestuario: el Fiestero de juguete se copia a Resources para que el menú y la plaza
+/// lo carguen en tiempo de ejecución (Resources/PartyCharacters/Fiestero).
+/// </summary>
+public static class PerfilSetup
+{
+    const string Source = "Assets/_Game/ToyStyle/Fiestero_Juguete.prefab";
+    const string Target = "Assets/_Game/Resources/PartyCharacters/Fiestero.prefab";
+
+    /// <summary>
+    /// Rehace Fiestero_Juguete.prefab (lo usan los 11 minijuegos de juguete) desde Fiestero.fbx, para que lleve todas las
+    /// prendas nuevas del vestuario, y lo copia a Resources para el menú y la plaza. El GUID del prefab no cambia.
+    /// </summary>
+    [MenuItem("Multiverse/Perfil/Preparar personaje del menú")]
+    public static string Prepare()
+    {
+        if (!AssetDatabase.IsValidFolder("Assets/_Game/Resources/PartyCharacters")) AssetDatabase.CreateFolder("Assets/_Game/Resources", "PartyCharacters");
+        string fbx = "Assets/002_Modelos/Personajes/Fiestero/Fiestero.fbx";
+        var ch = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(fbx));
+        PrefabUtility.UnpackPrefabInstance(ch, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        ch.name = "Fiestero";
+        var anim = ch.GetComponent<Animator>(); if (anim == null) anim = ch.AddComponent<Animator>();
+        anim.runtimeAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>("Assets/_Game/Showroom/Generated/Fiestero_Probador.controller");
+        var fmat = AssetDatabase.LoadAssetAtPath<Material>("Assets/002_Modelos/Personajes/Fiestero/Fiestero.mat");
+        foreach (var r in ch.GetComponentsInChildren<Renderer>()) r.sharedMaterials = Enumerable.Repeat(fmat, r.sharedMaterials.Length).ToArray();
+        ch.AddComponent<CharacterLook>();
+        PrefabUtility.SaveAsPrefabAsset(ch, Source);
+        PrefabUtility.SaveAsPrefabAsset(ch, Target);
+        int parts = ch.GetComponentsInChildren<Renderer>(true).Length;
+        Object.DestroyImmediate(ch);
+        AssetDatabase.SaveAssets();
+        return "OK " + parts + " piezas · " + Source + " y " + Target;
+    }
+
+    /// <summary>Jerarquía del primer kart de CarrerasLocas (para sentar al Fiestero en el sitio del piloto).</summary>
+    public static string KartHierarchy()
+    {
+        var path = System.IO.Directory.GetFiles("Assets/001_Scenes", "CarrerasLocas.unity", System.IO.SearchOption.AllDirectories).FirstOrDefault();
+        var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(path, UnityEditor.SceneManagement.OpenSceneMode.Additive);
+        var sb = new StringBuilder(path);
+        try
+        {
+            var kart = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<CrazyKartController>(true)).FirstOrDefault();
+            if (kart == null) return "sin kart";
+            void Walk(Transform t, int d)
+            {
+                if (d > 6) return;
+                var r = t.GetComponent<Renderer>();
+                sb.Append("\n").Append(new string(' ', d * 2)).Append(t.name).Append(" pos=").Append(t.localPosition.ToString("0.00")).Append(" esc=").Append(t.localScale.ToString("0.00"))
+                  .Append(r != null ? " [" + string.Join(",", r.sharedMaterials.Select(m => m != null ? m.name : "-")) + "] b=" + r.bounds.size.ToString("0.00") : "");
+                foreach (Transform c in t) Walk(c, d + 1);
+            }
+            Walk(kart.transform, 0);
+        }
+        finally { UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true); }
+        return sb.ToString();
+    }
+
+    public static string ListOptions()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Target) ?? AssetDatabase.LoadAssetAtPath<GameObject>(Source);
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+        var look = go.GetComponent<CharacterLook>(); look.Init();
+        var sb = new StringBuilder();
+        for (int s = 0; s < CharacterLook.Slots.Length; s++) sb.Append("\n").Append(CharacterLook.Slots[s]).Append(": ").Append(string.Join(", ", look.Options(s)));
+        sb.Append("\nDefault: ").Append(look.Encode());
+        Object.DestroyImmediate(go);
+        return sb.ToString();
+    }
+}
+#endif

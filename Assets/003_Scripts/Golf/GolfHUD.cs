@@ -18,13 +18,15 @@ public sealed class GolfHUD : MonoBehaviour
     }
     static void Shadowed(Rect r, string text, GUIStyle s, Color c)
     {
-        var old = s.normal.textColor;
-        s.normal.textColor = new Color(0, 0, 0, .75f * c.a); GUI.Label(new Rect(r.x + 2, r.y + 2, r.width, r.height), text, s);
-        s.normal.textColor = c; GUI.Label(r, text, s); s.normal.textColor = old;
+        text = MobileText.Fix(text);   // 2026-11-29: en el móvil, botones en vez de teclas
+        var old = s.normal.textColor; int oldSize = s.fontSize; bool oldWrap = s.wordWrap; MultiverseUI.FitOnGUI(r, text, s);   // 2026-11-21: encoger en vez de cortar o pisar la línea siguiente
+        s.normal.textColor = new Color(0, 0, 0, .6f * c.a * c.a); GUI.Label(new Rect(r.x + 2, r.y + 2, r.width, r.height), MultiverseUI.NoColorTags(text), s);   // 2026-11-25: sombra sin <color> (se veía doble)
+        s.normal.textColor = c; GUI.Label(r, text, s); s.normal.textColor = old; s.fontSize = oldSize; s.wordWrap = oldWrap;
     }
 
     void OnGUI()
     {
+        if (MultiversePartyOverlay.CardShown) return;   // 2026-11-25: la tarjeta de puntos de la fiesta va encima
         var d = Director; if (d == null) return;
         Styles();
         float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
@@ -72,7 +74,6 @@ public sealed class GolfHUD : MonoBehaviour
         {
             Shadowed(new Rect(0, H * .3f - 50, W, 90), "HOYO " + (d.HoleIndex + 1), big, new Color(1f, .95f, .6f));
             Shadowed(new Rect(0, H * .3f + 40, W, 40), h.Name + " · par " + h.Par, mid, Color.white);
-            if (d.HoleIndex == 0) Help(W, H);
         }
 
         bool card = d.State == GolfDirector.Phase.HoleEnd || d.State == GolfDirector.Phase.Finished || (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.tabKey.isPressed);
@@ -80,7 +81,7 @@ public sealed class GolfHUD : MonoBehaviour
         if (d.State == GolfDirector.Phase.Finished) Shadowed(new Rect(0, 90, W, 60), d.Result, mid, new Color(1f, .9f, .4f));
         if (d.State == GolfDirector.Phase.Finished && !MultiverseParty.InMatch) Shadowed(new Rect(0, H - 50, W, 30), "R: jugar otra vez", tiny, new Color(1, 1, 1, .8f));
 
-        if (d.Paused)
+        if (d.Paused && !PartyPauseMenu.IsOpen)
         {
             var box = new Rect(W * .5f - 220, H * .5f - 130, 440, 260);
             MultiverseUI.DrawPanel(box, Panel, Edge);

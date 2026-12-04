@@ -1,61 +1,32 @@
-Cliente de prueba 21/11/2026 12:57:34 a. m.
-[4,5] MenuPrincipal
-[8,7] MenuPrincipal
-[10,8] MenuPrincipal
-[10,9] LISTA DE SALAS: encontrada CL8350 · anfitrión Anfitrion · 1/4 · jugando=False (total 1)
-[12,8] MenuPrincipal · fase Lobby ronda 0 miembros 0 (humanos 0) yo=0 sentado=False red=False semilla=0 ping=-1
-[14,8] MenuPrincipal · fase Lobby ronda 0 miembros 0 (humanos 0) yo=0 sentado=False red=False semilla=0 ping=-1
-[15,0] UNIDO a CL8350
-[15,1] ESCENA MundoDeInicio
-[16,8] MundoDeInicio · fase Lobby ronda 0 miembros 2 (humanos 2) yo=1 sentado=True red=True semilla=0 ping=87
-[18,9] MundoDeInicio · fase Voting ronda 0 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=0 ping=333
-[20,9] MundoDeInicio · fase Voting ronda 0 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=0 ping=94
-[22,9] MundoDeInicio · fase Voting ronda 0 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=0 ping=55
-[24,9] MundoDeInicio · fase Voting ronda 0 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=0 ping=43
-[27,0] MundoDeInicio · fase Voting ronda 0 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=0 ping=61
-[29,0] MundoDeInicio · fase Voting ronda 0 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=0 ping=41
-[31,0] MundoDeInicio · fase Playing ronda 1 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=232543765 ping=51
-[33,0] MundoDeInicio · fase Playing ronda 1 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=232543765 ping=47
-[34,7] ESCENA ReyColina
-[35,3] ReyColina · fase Playing ronda 1 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=232543765 ping=42 | COLINA fase Waiting cuenta 4,0 t 0,0 títeres con datos 0/3
-[37,4] ReyColina · fase Playing ronda 1 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=232543765 ping=47 | COLINA fase Waiting cuenta 4,0 t 0,0 títeres con datos 3/3
-[39,4] ReyColina · fase Playing ronda 1 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=232543765 ping=39 | COLINA fase Countdown cuenta 2,4 t 0,0 títeres con datos 3/3
-[41,4] ReyColina · fase Playing ronda 1 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=232543765 ping=41 | COLINA fase Countdown cuenta 0,3 t 0,0 títeres con datos 3/3
-[43,4] ReyColina · fase Playing ronda 1 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=232543765 ping=27 | COLINA fase Playing cuenta 0,0 t 1,8 títeres con datos 3/3
-[43,7] PRUEBA: me desconecto a mitad del minijuego
-[44,1] ESCENA MenuPrincipal
-[45,5] MenuPrincipal
-[47,5] MenuPrincipal · fase Lobby ronda 0 miembros 0 (humanos 0) yo=0 sentado=False red=False semilla=0 ping=-1
-[48,9] UNIDO a CL8350
-[49,0] ESCENA MundoDeInicio
-[49,5] MundoDeInicio · fase Playing ronda 1 miembros 4 (humanos 1) yo=0 sentado=False red=True semilla=232543765 ping=0
-[51,5] MundoDeInicio · fase Playing ronda 1 miembros 4 (humanos 1) yo=0 sentado=False red=True semilla=232543765 ping=0
-[53,5] MundoDeInicio · fase Results ronda 1 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=232543765 ping=-1
-[55,5] MundoDeInicio · fase Results ronda 1 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=232543765 ping=32
-[57,5] MundoDeInicio · fase Results ronda 1 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=232543765 ping=44
-[59,6] MundoDeInicio · fase Results ronda 1 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=232543765 ping=38
-[61,6] MundoDeInicio · fase Results ronda 1 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=232543765 ping=36
-[63,6] MundoDeInicio · fase Voting ronda 1 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=232543765 ping=98
-[65,7] MundoDeInicio · fase Voting ronda 1 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=232543765 ping=98
-[67,7] MundoDeInicio · fase Voting ronda 1 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=232543765 ping=176
-[69,7] MundoDeInicio · fase Playing ronda 2 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=632117307 ping=85
-[71,7] MundoDeInicio · fase Playing ronda 2 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=632117307 ping=59
-[73,2] ESCENA ReyColina
-[73,8] ReyColina · fase Playing ronda 2 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=632117307 ping=50 | COLINA fase Waiting cuenta 4,0 t 0,0 títeres con datos 0/3
-[75,8] ReyColina · fase Playing ronda 2 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=632117307 ping=44 | COLINA fase Waiting cuenta 4,0 t 0,0 títeres con datos 3/3
-[77,8] ReyColina · fase Playing ronda 2 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=632117307 ping=34 | COLINA fase Countdown cuenta 2,4 t 0,0 títeres con datos 3/3
-[79,8] ReyColina · fase Playing ronda 2 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=632117307 ping=35 | COLINA fase Countdown cuenta 0,5 t 0,0 títeres con datos 3/3
-[81,8] ReyColina · fase Playing ronda 2 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=632117307 ping=28 | COLINA fase Playing cuenta 0,0 t 1,7 títeres con datos 3/3
-[83,8] ReyColina · fase Playing ronda 2 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=632117307 ping=30 | COLINA fase Playing cuenta 0,0 t 3,7 títeres con datos 3/3
-[85,9] ReyColina · fase Playing ronda 2 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=632117307 ping=27 | COLINA fase Playing cuenta 0,0 t 5,7 títeres con datos 3/3
-[87,9] ReyColina · fase Playing ronda 2 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=632117307 ping=27 | COLINA fase Playing cuenta 0,0 t 7,7 títeres con datos 3/3
-[89,9] ReyColina · fase Playing ronda 2 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=632117307 ping=30 | COLINA fase Playing cuenta 0,0 t 9,7 títeres con datos 3/3
-[91,9] ReyColina · fase Playing ronda 2 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=632117307 ping=27 | COLINA fase Playing cuenta 0,0 t 11,7 títeres con datos 3/3
-[93,9] ReyColina · fase Playing ronda 2 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=632117307 ping=41 | COLINA fase Playing cuenta 0,0 t 13,8 títeres con datos 3/3
-[95,9] ReyColina · fase Playing ronda 2 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=632117307 ping=24 | COLINA fase Playing cuenta 0,0 t 15,7 títeres con datos 3/3
-[97,9] ReyColina · fase Playing ronda 2 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=632117307 ping=29 | COLINA fase Playing cuenta 0,0 t 17,8 títeres con datos 3/3
-[99,9] ReyColina · fase Results ronda 2 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=632117307 ping=106 | COLINA fase Playing cuenta 0,0 t 19,8 títeres con datos 3/3
-[102,0] ReyColina · fase Results ronda 2 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=632117307 ping=46 | COLINA fase Playing cuenta 0,0 t 21,8 títeres con datos 3/3
-[104,0] ReyColina · fase Results ronda 2 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=632117307 ping=27 | COLINA fase Playing cuenta 0,0 t 23,8 títeres con datos 3/3
-[106,0] ReyColina · fase Results ronda 2 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=632117307 ping=25 | COLINA fase Playing cuenta 0,0 t 25,9 títeres con datos 3/3
-[108,0] ReyColina · fase Results ronda 2 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=632117307 ping=36 | COLINA fase Playing cuenta 0,0 t 27,9 títeres con datos 3/3
+Cliente de prueba 21/11/2026 7:02:56 a. m.
+[3,4] MenuPrincipal
+[5,4] MenuPrincipal
+[7,4] MenuPrincipal
+[9,4] MenuPrincipal
+[10,2] LISTA DE SALAS: encontrada CL2256 · anfitrión Anfitrion · 1/4 · jugando=False (total 1)
+[11,4] MenuPrincipal · fase Lobby ronda 0 miembros 0 (humanos 0) yo=0 sentado=False red=False semilla=0 ping=-1
+[13,3] UNIDO a CL2256
+[13,4] ESCENA MundoDeInicio
+[13,7] MundoDeInicio · fase Lobby ronda 0 miembros 0 (humanos 0) yo=0 sentado=False red=False semilla=0 ping=-1
+[15,7] MundoDeInicio · fase Lobby ronda 0 miembros 2 (humanos 2) yo=1 sentado=True red=True semilla=0 ping=154
+[16,4] ENVIADO chat y reacción · mi traje 2,0,0,0,0,1,4,0,0,0|4,4,7,4,0,4
+[16,6] CHAT de Cliente: hola desde el cliente
+[17,7] MundoDeInicio · fase Voting ronda 0 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=0 ping=178
+[18,0] CHAT de Anfitrion: hola cliente, soy el anfitrión
+[18,3] CHAT de Cliente: recibido: hola cliente, soy el anfitrión
+[19,7] MundoDeInicio · fase Voting ronda 0 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=0 ping=173
+[21,7] MundoDeInicio · fase Voting ronda 0 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=0 ping=178
+[23,7] MundoDeInicio · fase Voting ronda 0 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=0 ping=181
+[25,7] MundoDeInicio · fase Voting ronda 0 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=0 ping=168
+[27,7] MundoDeInicio · fase Voting ronda 0 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=0 ping=162
+[28,5] CHAT de Cliente: hoka a todos
+[29,7] MundoDeInicio · fase Voting ronda 0 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=0 ping=161
+[30,0] REACCIÓN de Menta: Fuego
+[31,7] MundoDeInicio · fase Voting ronda 0 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=0 ping=189
+[33,8] MundoDeInicio · fase Voting ronda 0 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=0 ping=83
+[36,0] MundoDeInicio · fase Voting ronda 0 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=0 ping=37
+[38,0] MundoDeInicio · fase Voting ronda 0 miembros 4 (humanos 2) yo=1 sentado=True red=True semilla=0 ping=120
+[38,2] ESCENA MenuPrincipal
+[38,2] MENÚ: El anfitrión te ha expulsado de la sala CL2256.
+[40,0] MenuPrincipal
+[42,0] MenuPrincipal

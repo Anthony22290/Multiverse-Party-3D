@@ -187,7 +187,7 @@ public sealed class FlapDirector : MonoBehaviour
     void Update()
     {
         var k = Keyboard.current;
-        if (k != null && k.escapeKey.wasPressedThisFrame) Paused = !Paused;
+        // 2026-11-21: Escape abre el menú de pausa común (PartyPauseMenu)
         if (k != null && k.rKey.wasPressedThisFrame && State == Phase.Finished && !MultiverseParty.InMatch) SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         float dt = Mathf.Min(Time.deltaTime, MaxFrame);
         if (!IsClient)
@@ -202,9 +202,9 @@ public sealed class FlapDirector : MonoBehaviour
                     break;
                 case Phase.Running:
                     Elapsed += dt;
-                    var done = Players.Where(p => p.Score >= Goal).OrderBy(p => p.ReachedAt).FirstOrDefault();
-                    if (done != null) Finish(done);
-                    else if (Players.All(p => p.Dead) || Elapsed >= RoundSeconds) Finish(Best());
+                    // 2026-11-21: sigue hasta que todos lleguen a la meta (o se queden sin vidas, o se acabe el tiempo).
+                    if (Players.All(p => p.Dead || Done(p)) || Elapsed >= RoundSeconds)
+                        Finish(Players.Where(Done).OrderBy(p => p.ReachedAt).FirstOrDefault() ?? Best());
                     break;
             }
         }
@@ -216,6 +216,9 @@ public sealed class FlapDirector : MonoBehaviour
     }
 
     /// <summary>Highest score; on a tie, whoever is still flying, then whoever lasted longer.</summary>
+    public static bool Done(FlapPlayer p) => p.ReachedAt < 9000f;
+    /// <summary>Score for the places: everybody who reached the goal counts the goal (they tie).</summary>
+    public static int Effective(FlapPlayer p) => Done(p) ? Goal : Mathf.Min(p.Score, Goal);
     FlapPlayer Best() => Players.OrderByDescending(p => p.Score).ThenBy(p => p.Dead).ThenByDescending(p => p.DeadAt).ThenBy(p => p.Crashes).First();
 
     public void OnDied(FlapPlayer p)
@@ -233,8 +236,9 @@ public sealed class FlapDirector : MonoBehaviour
     {
         if (State == Phase.Finished) return;
         State = Phase.Finished; WinnerSlot = w != null ? w.Slot : -1;
-        Result = w == null ? "SIN GANADOR" : w.Score >= Goal ? "¡" + w.DisplayName.ToUpperInvariant() + " LLEGA A " + Goal + "!" : "¡GANA " + w.DisplayName.ToUpperInvariant() + "! (" + w.Score + " PUNTOS)";
+        Result = w == null ? "SIN GANADOR" : Done(w) ? "¡" + w.DisplayName.ToUpperInvariant() + " LLEGA A " + Goal + "!" : "¡GANA " + w.DisplayName.ToUpperInvariant() + "! (" + w.Score + " PUNTOS)";
         Celebrate(); Net?.SendState();
+        PartyRank.Report(Ranking(), p => p.Slot, (a, b) => Effective(a) == Effective(b), Players.Count);   // 2026-11-21: los que llegan a 30 empatan
         PartyLink.Finish(WinnerSlot);
     }
 
@@ -261,7 +265,7 @@ public sealed class FlapDirector : MonoBehaviour
         else State = phase;
     }
 
-    public List<FlapPlayer> Ranking() => Players.OrderByDescending(p => p.Slot == WinnerSlot).ThenByDescending(p => p.Score).ThenBy(p => p.ReachedAt).ThenBy(p => p.Dead).ThenByDescending(p => p.DeadAt).ToList();
+    public List<FlapPlayer> Ranking() => Players.OrderByDescending(p => Effective(p)).ThenByDescending(p => p.Slot == WinnerSlot).ThenByDescending(p => p.Score).ThenBy(p => p.ReachedAt).ThenBy(p => p.Dead).ThenByDescending(p => p.DeadAt).ToList();
 
     public void Quit()
     {

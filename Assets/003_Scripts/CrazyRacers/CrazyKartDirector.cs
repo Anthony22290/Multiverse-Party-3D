@@ -85,6 +85,19 @@ public sealed class CrazyKartDirector : MonoBehaviour
         }
         // Online: other players' karts and (on clients) the bots are driven elsewhere.
         foreach (var pair in slots) if (PartyLink.IsPuppet(pair.Value)) pair.Key.SetPuppet();
+        // 2026-11-21 · cada kart lleva sentado al Fiestero de su jugador, con su traje del vestuario.
+        foreach (var pair in slots) AddDriver(pair.Key, pair.Value);
+    }
+
+    static void AddDriver(CrazyKartController kart, int slot)
+    {
+        if (kart == null || kart.transform.Find("Piloto Fiestero") != null) return;
+        var seat = new GameObject("Piloto Fiestero").transform; seat.SetParent(kart.transform, false);
+        seat.localPosition = new Vector3(0f, .12f, -.35f);   // sentado encima del coche: se le ve el traje entero seat.localRotation = Quaternion.identity;
+        var go = PartyOutfit.SpawnForSlot(seat, 1.3f, slot);
+        if (go == null) { Destroy(seat.gameObject); return; }
+        foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        go.AddComponent<CrazyKartDriverAnim>().Kart = kart;
     }
 
     static void Paint(CrazyKartController kart, string name, Color color)
@@ -116,17 +129,17 @@ public sealed class CrazyKartDirector : MonoBehaviour
     void Update()
     {
         var keys = Keyboard.current; var pad = Gamepad.current;
-        bool pausePressed = (keys != null && (keys.escapeKey.wasPressedThisFrame || keys.pKey.wasPressedThisFrame)) || (pad != null && pad.startButton.wasPressedThisFrame);
+        bool pausePressed = false;   // 2026-11-21: Escape / Start / ☰ abren el menú de pausa común (PartyPauseMenu)
         if (Finished)
         {
             if (!reported && Net == null)
             {
                 reported = true;
                 var winner = finishers.Count > 0 ? finishers[0] : karts.OrderBy(k => k.EstimatedFinish <= 0 ? float.MaxValue : k.EstimatedFinish).FirstOrDefault();
+                ReportPlaces();
                 MultiverseParty.ReportMinigame(winner != null && slots.TryGetValue(winner, out int slot) ? slot : -1);
             }
             if (MultiverseParty.InMatch) return;
-            if (keys != null && keys.escapeKey.wasPressedThisFrame) ReturnToHub();
             if ((keys != null && keys.enterKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame)) Restart();
             return;
         }
@@ -134,13 +147,25 @@ public sealed class CrazyKartDirector : MonoBehaviour
         if (Paused) return;
         if (countdown > 0) { if (Net != null && !Net.Started) return; countdown -= Time.deltaTime; if (countdown <= 0) NaturalStart = true; return; }
         RoundTime += Time.deltaTime;
+        // 2026-11-21: offline the race goes on until everybody crosses the line (at most 30 s after the first).
+        if (Net == null && firstFinishAt >= 0f && RoundTime - firstFinishAt > EndAfterFirst) EndRace();
+    }
+    public const float EndAfterFirst = 30f;
+    float firstFinishAt = -1f;
+
+    /// <summary>2026-11-21 · places for the party: finishers in order, then the rest by projected time.</summary>
+    public void ReportPlaces()
+    {
+        var order = finishers.Concat(karts.Where(k => !k.HasFinished).OrderBy(k => k.EstimatedFinish <= 0 ? float.MaxValue : k.EstimatedFinish)).ToList();
+        PartyRank.Report(order, k => SlotOf(k), (a, b) => false, karts.Count);
     }
     public void Finish(CrazyKartController kart)
     {
         if (!finishers.Contains(kart)) { finishers.Add(kart); finishers.Sort((a, b) => a.FinishTime.CompareTo(b.FinishTime)); }
         if (kart.IsHuman && (RecordRace <= 0 || kart.FinishTime < RecordRace)) { NewRaceRecord = true; PlayerPrefs.SetFloat(RaceKey, kart.FinishTime); PlayerPrefs.Save(); }
         if (Net != null) return;   // online: the host ends the race for everybody (CrazyKartNet)
-        if (kart.IsHuman || finishers.Count == karts.Count) EndRace();
+        if (firstFinishAt < 0f) firstFinishAt = RoundTime;
+        if (finishers.Count == karts.Count) EndRace();
     }
     public void EndRace()
     {
@@ -205,3 +230,21 @@ public sealed class CrazyKartDirector : MonoBehaviour
     }
 }
 
+
+
+/// <summary>2026-11-21 · El Fiestero sentado en el kart: gira el cuerpo en las curvas, se agarra en los turbos y celebra en la meta.</summary>
+public sealed class CrazyKartDriverAnim : MonoBehaviour
+{
+    public CrazyKartController Kart;
+    Animator anim; string state = ""; float lastYaw, rate;
+    void Start() { anim = GetComponentInChildren<Animator>(); lastYaw = transform.eulerAngles.y; Play("Kart_Idle"); }
+    void Update()
+    {
+        if (anim == null || Kart == null) return;
+        float yaw = transform.eulerAngles.y;
+        rate = Mathf.Lerp(rate, Mathf.DeltaAngle(lastYaw, yaw) / Mathf.Max(Time.deltaTime, .001f), Time.deltaTime * 8f); lastYaw = yaw;
+        string next = Kart.HasFinished ? "Kart_Win" : Mathf.Abs(rate) > 260f ? "Kart_Spin" : rate > 28f ? "Kart_Right" : rate < -28f ? "Kart_Left" : Kart.Boosting ? "Kart_Boost" : "Kart_Idle";
+        Play(next);
+    }
+    void Play(string s) { if (s == state) return; state = s; anim.CrossFadeInFixedTime(s, .15f); }
+}

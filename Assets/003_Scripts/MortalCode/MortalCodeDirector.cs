@@ -58,7 +58,7 @@ public sealed class MortalCodeDirector : MonoBehaviour
             Actors.Add(actor); seen[actor] = new();
             string code; do code = Random.Range(0,10000).ToString("D4"); while (!used.Add(code));
             codes[actor] = code;
-            actor.Initialize(this, i == 0, names[i % names.Length], models[i % models.Length], colors[i % colors.Length], PartyLink.IsPuppet(i));
+            actor.Initialize(this, i == 0, names[i % names.Length], models[i % models.Length], colors[i % colors.Length], PartyLink.IsPuppet(i), i);
             if (i == 0) Human = actor;
         }
         var camera = Camera.main;
@@ -99,6 +99,9 @@ public sealed class MortalCodeDirector : MonoBehaviour
             var best = alive.OrderByDescending(a => a.Eliminations).ToList();
             if (best[0].Eliminations > best[1].Eliminations) { winner = best[0]; Result += "\n" + winner.DisplayName.ToUpperInvariant() + " SE LLEVA EL PUNTO (MÁS ELIMINACIONES)"; }
         }
+        // 2026-11-21 · puestos: vivos por eliminaciones (iguales = empate), luego los eliminados, el último en caer primero.
+        var order = Actors.OrderByDescending(a => a.Alive).ThenByDescending(a => a.Alive ? a.Eliminations : 0).ThenByDescending(a => a.DiedAt).ToList();
+        PartyRank.Report(order, a => Actors.IndexOf(a), (a, b) => a.Alive && b.Alive ? a.Eliminations == b.Eliminations : !a.Alive && !b.Alive && Mathf.Abs(a.DiedAt - b.DiedAt) < .05f, Actors.Count);
         PartyLink.Finish(winner != null ? Actors.IndexOf(winner) : -1);
         MortalCodeAudio.FadeMusic(); MortalCodeAudio.Tension(false);
         MortalCodeAudio.UI(Human != null && Human.Alive && AliveCount == 1 ? "win" : "lose");

@@ -8,13 +8,20 @@ using UnityEngine.UI;
 /// <summary>Player settings shared by every scene: mouse sensitivity, master and music volume (saved in PlayerPrefs).</summary>
 public static class MultiverseSettings
 {
-    const string SensKey = "Ajuste_Sensibilidad", VolKey = "Ajuste_Volumen", MusicKey = "Ajuste_Musica", FullKey = "Ajuste_PantallaCompleta", BotKey = "Ajuste_Bots";
+    const string SensKey = "Ajuste_Sensibilidad", VolKey = "Ajuste_Volumen", MusicKey = "Ajuste_Musica", FullKey = "Ajuste_PantallaCompleta", BotKey = "Ajuste_Bots", TouchKey = "Ajuste_SensTactil";
     public static event Action Changed;
 
     public static float Sensitivity
     {
         get => PlayerPrefs.GetFloat(SensKey, 1f);
         set { PlayerPrefs.SetFloat(SensKey, Mathf.Clamp(value, .2f, 3f)); PlayerPrefs.Save(); Changed?.Invoke(); }
+    }
+
+    /// <summary>Camera sensitivity for touch drags on phones and tablets (2026-11-21), separate from the mouse one.</summary>
+    public static float TouchSensitivity
+    {
+        get => PlayerPrefs.GetFloat(TouchKey, 1f);
+        set { PlayerPrefs.SetFloat(TouchKey, Mathf.Clamp(value, .2f, 3f)); PlayerPrefs.Save(); Changed?.Invoke(); }
     }
 
     public static float MasterVolume
@@ -120,7 +127,7 @@ public sealed class MultiverseSettingsPanel : MonoBehaviour
 {
     public static bool IsOpen => current != null;
     static MultiverseSettingsPanel current;
-    Text sensValue, volValue, musicValue, fullText, botText;
+    Text sensValue, touchValue, volValue, musicValue, fullText, botText;
 
     public static void Toggle(Transform canvas)
     {
@@ -137,21 +144,23 @@ public sealed class MultiverseSettingsPanel : MonoBehaviour
 
     void Build(Transform root)
     {
-        var card = Rect("Tarjeta", root, Vector2.zero, new Vector2(500, 510));
+        var card = Rect("Tarjeta", root, Vector2.zero, new Vector2(500, 590));
         card.gameObject.AddComponent<Image>().color = new Color(.1f, .16f, .3f, .97f);
-        Label("AJUSTES", card, new Vector2(0, 215), new Vector2(460, 50), 34, new Color(1f, .8f, .3f));
-        sensValue = Row(card, 145, "SENSIBILIDAD DEL RATÓN", .2f, 3f, MultiverseSettings.Sensitivity, v => { MultiverseSettings.Sensitivity = v; Refresh(); });
-        volValue = Row(card, 70, "VOLUMEN GENERAL", 0f, 1f, MultiverseSettings.MasterVolume, v => { MultiverseSettings.MasterVolume = v; Refresh(); });
-        musicValue = Row(card, -5, "MÚSICA DE LA PLAZA Y EL MENÚ", 0f, 1f, MultiverseSettings.MusicVolume, v => { MultiverseSettings.MusicVolume = v; Refresh(); });
-        var full = Rect("PANTALLA", card, new Vector2(0, -75), new Vector2(420, 44));
+        Label("CONFIGURACIÓN", card, new Vector2(0, 252), new Vector2(460, 50), 34, new Color(1f, .8f, .3f));
+        // 2026-11-21: sonido arriba, luego la cámara con ratón (PC) y con el dedo (móvil).
+        volValue = Row(card, 185, "VOLUMEN GENERAL", 0f, 1f, MultiverseSettings.MasterVolume, v => { MultiverseSettings.MasterVolume = v; Refresh(); });
+        musicValue = Row(card, 115, "MÚSICA (MENÚ, PLAZA Y MINIJUEGOS)", 0f, 1f, MultiverseSettings.MusicVolume, v => { MultiverseSettings.MusicVolume = v; Refresh(); });
+        sensValue = Row(card, 45, "CÁMARA · SENSIBILIDAD DEL RATÓN (PC)", .2f, 3f, MultiverseSettings.Sensitivity, v => { MultiverseSettings.Sensitivity = v; Refresh(); });
+        touchValue = Row(card, -25, "CÁMARA · SENSIBILIDAD TÁCTIL (MÓVIL)", .2f, 3f, MultiverseSettings.TouchSensitivity, v => { MultiverseSettings.TouchSensitivity = v; Refresh(); });
+        var full = Rect("PANTALLA", card, new Vector2(0, -100), new Vector2(420, 44));
         full.gameObject.AddComponent<Image>().color = new Color(.35f, .9f, 1f, .9f);
         fullText = Label("", full, Vector2.zero, new Vector2(410, 40), 18, new Color(.05f, .1f, .2f));
         full.gameObject.AddComponent<Button>().onClick.AddListener(() => { MultiverseSettings.FullScreen = !MultiverseSettings.FullScreen; Refresh(); });
-        var bots = Rect("BOTS", card, new Vector2(0, -130), new Vector2(420, 44));
+        var bots = Rect("BOTS", card, new Vector2(0, -155), new Vector2(420, 44));
         bots.gameObject.AddComponent<Image>().color = new Color(1f, .6f, .45f, .9f);
         botText = Label("", bots, Vector2.zero, new Vector2(410, 40), 18, new Color(.2f, .07f, .03f));
         bots.gameObject.AddComponent<Button>().onClick.AddListener(() => { MultiverseSettings.BotLevel = (MultiverseSettings.BotLevel + 1) % 3; Refresh(); });
-        var close = Rect("CERRAR", card, new Vector2(0, -205), new Vector2(200, 46));
+        var close = Rect("CERRAR", card, new Vector2(0, -230), new Vector2(200, 46));
         close.gameObject.AddComponent<Image>().color = new Color(1f, .74f, .22f);
         close.gameObject.AddComponent<Button>().onClick.AddListener(() => { Destroy(gameObject); current = null; });
         Label("CERRAR", close, Vector2.zero, new Vector2(190, 40), 20, new Color(.16f, .1f, .04f));
@@ -161,6 +170,7 @@ public sealed class MultiverseSettingsPanel : MonoBehaviour
     void Refresh()
     {
         sensValue.text = "x" + MultiverseSettings.Sensitivity.ToString("0.0");
+        if (touchValue != null) touchValue.text = "x" + MultiverseSettings.TouchSensitivity.ToString("0.0");
         volValue.text = Mathf.RoundToInt(MultiverseSettings.MasterVolume * 100) + "%";
         musicValue.text = Mathf.RoundToInt(MultiverseSettings.MusicVolume * 100) + "%";
         if (botText != null) botText.text = "DIFICULTAD DE LOS BOTS: " + MultiverseSettings.BotLevelName;
@@ -205,6 +215,7 @@ public sealed class MultiverseSettingsPanel : MonoBehaviour
     {
         var t = Rect("Texto", parent, pos, size).gameObject.AddComponent<Text>();
         t.font = MultiverseUI.DisplayFont; t.text = value; t.fontSize = pt; t.color = color; t.alignment = TextAnchor.MiddleCenter; t.raycastTarget = false;
+        t.resizeTextForBestFit = true; t.resizeTextMinSize = Mathf.Max(9, pt * 2 / 3); t.resizeTextMaxSize = pt;
         return t;
     }
 }

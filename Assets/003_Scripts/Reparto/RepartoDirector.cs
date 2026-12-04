@@ -93,7 +93,7 @@ public sealed class RepartoDirector : MonoBehaviour
     void Update()
     {
         var k = Keyboard.current;
-        if (k != null && k.escapeKey.wasPressedThisFrame) Paused = !Paused;
+        // 2026-11-21: Escape abre el menú de pausa común (PartyPauseMenu)
         if (k != null && k.rKey.wasPressedThisFrame && State == Phase.Finished && !MultiverseParty.InMatch) SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         if (!IsClient)
         {
@@ -189,6 +189,7 @@ public sealed class RepartoDirector : MonoBehaviour
         State = Phase.Finished; WinnerSlot = best;
         Result = best >= 0 ? "¡" + Players[best].DisplayName.ToUpperInvariant() + " GANA CON " + Scores[best] + (Scores[best] == 1 ? " ENTREGA!" : " ENTREGAS!") : "SIN GANADOR";
         Celebrate(); Dirty = true; Net?.SendWorld();
+        PartyRank.Report(Ranking(), p => p.Slot, (a, b) => Scores[a.Slot] == Scores[b.Slot], Players.Count);   // 2026-11-21: mismas entregas = empate
         PartyLink.Finish(WinnerSlot);
     }
 

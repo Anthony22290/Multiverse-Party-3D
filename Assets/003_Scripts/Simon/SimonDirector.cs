@@ -145,7 +145,7 @@ public sealed class SimonDirector : MonoBehaviour
     void Update()
     {
         var k = Keyboard.current;
-        if (k != null && k.escapeKey.wasPressedThisFrame) Paused = !Paused;
+        // 2026-11-21: Escape abre el menú de pausa común (PartyPauseMenu)
         if (k != null && k.rKey.wasPressedThisFrame && State == Phase.Finished && !MultiverseParty.InMatch) SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         if (!IsClient) HostLoop(); else if (State != Phase.Waiting && State != Phase.Countdown && State != Phase.Finished) Elapsed += Time.deltaTime;
         LocalInput();
@@ -253,6 +253,7 @@ public sealed class SimonDirector : MonoBehaviour
         State = Phase.Finished; WinnerSlot = best != null ? best.Slot : -1;
         Result = best != null ? "¡" + best.DisplayName.ToUpperInvariant() + " TIENE LA MEJOR MEMORIA!" : "SIN GANADOR";
         Celebrate(); Dirty = true; Net?.SendWorld();
+        PartyRank.Report(Ranking(), p => p.Slot, (a, b) => a.Lives == b.Lives && PartyRank.Eq(TotalTime[a.Slot], TotalTime[b.Slot]), Players.Count);   // 2026-11-21
         PartyLink.Finish(WinnerSlot);
     }
 
