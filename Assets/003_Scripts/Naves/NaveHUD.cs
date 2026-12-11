@@ -32,11 +32,13 @@ public sealed class NaveHUD : MonoBehaviour
         GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1));
         float W = Screen.width / scale, H = Screen.height / scale; var me = d.Human;
 
+        PartyHud.BeginFade(0x4EAD, new Rect(W * .5f - 190, 10, 380, 62));   // 2026-12-10: transparente si tapa a alguien
         MultiverseUI.DrawPanel(new Rect(W * .5f - 190, 10, 380, 62), Panel, Edge);
         Shadowed(new Rect(W * .5f - 190, 12, 380, 30), "ARMA TU NAVE", small, new Color(.6f, .9f, 1f));
         string clock = d.State == NaveDirector.Phase.Running || d.State == NaveDirector.Phase.Finished ? Mathf.FloorToInt(d.Remaining / 60f) + ":" + Mathf.FloorToInt(d.Remaining % 60f).ToString("00") : "--:--";
         string radar = d.Radar ? "   ·   <color=#7fe0ff>RADAR ACTIVO</color>" : d.State == NaveDirector.Phase.Running ? "   ·   radar en " + Mathf.CeilToInt(NaveDirector.RadarAt - d.Elapsed) + " s" : "";
         Shadowed(new Rect(W * .5f - 190, 38, 380, 30), clock + radar, tiny, d.Remaining <= 30f ? new Color(1f, .55f, .45f) : Color.white);
+        PartyHud.EndFade();
 
         // Your pieces.
         if (me != null)
@@ -64,6 +66,7 @@ public sealed class NaveHUD : MonoBehaviour
 
         // Ships race.
         var list = d.Ranking();
+        PartyHud.BeginSide(new Rect(W - 252, 84, 234, 18 + list.Count * 30), Panel, Edge);   // 2026-12-10: « » o L la esconde a la derecha
         MultiverseUI.DrawPanel(new Rect(W - 252, 84, 234, 18 + list.Count * 30), Panel, Edge);
         float y = 92;
         foreach (var p in list)
@@ -74,7 +77,10 @@ public sealed class NaveHUD : MonoBehaviour
             Shadowed(new Rect(W - 100, y, 90, 26), dots, left, new Color(.6f, .9f, 1f));
             y += 30;
         }
+        PartyHud.EndSide();
+        PartyHud.BeginFade(0xFEED, new Rect(18, 90, 460, d.Feed.Count * 26));
         for (int i = 0; i < d.Feed.Count; i++) Shadowed(new Rect(18, 90 + i * 26, 460, 24), d.Feed[i], left, new Color(1f, 1f, 1f, 1f - i * .18f));
+        PartyHud.EndFade();
 
         if (d.State == NaveDirector.Phase.Waiting) { MultiverseUI.DrawPanel(new Rect(W * .5f - 260, H * .4f - 40, 520, 80), Panel, Edge); Shadowed(new Rect(W * .5f - 260, H * .4f - 40, 520, 80), d.WaitingText, mid, Color.white); }
         if (d.State == NaveDirector.Phase.Countdown) { int n = Mathf.CeilToInt(d.Countdown); Shadowed(new Rect(0, H * .28f - 60, W, 120), n > 3 ? "¡PREPARADOS!" : n.ToString(), big, new Color(.6f, .9f, 1f)); }

@@ -32,10 +32,12 @@ public sealed class FlapHUD : MonoBehaviour
         GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1));
         float W = Screen.width / scale, H = Screen.height / scale; var me = d.Human;
 
+        PartyHud.BeginFade(0x4EAD, new Rect(W * .5f - 190, 10, 380, 62));   // 2026-12-10: transparente si tapa a alguien
         MultiverseUI.DrawPanel(new Rect(W * .5f - 190, 10, 380, 62), Panel, Edge);
         Shadowed(new Rect(W * .5f - 190, 12, 380, 30), "PROPULSORES · meta " + FlapDirector.Goal + " puntos", small, new Color(1f, .88f, .4f));
         string clock = d.State == FlapDirector.Phase.Running || d.State == FlapDirector.Phase.Finished ? Mathf.CeilToInt(d.Remaining) + " s" : "--";
         Shadowed(new Rect(W * .5f - 190, 38, 380, 30), "quedan " + clock, tiny, d.Remaining <= 10f ? new Color(1f, .5f, .4f) : Color.white);
+        PartyHud.EndFade();
 
         if (me != null)
         {
@@ -46,6 +48,7 @@ public sealed class FlapHUD : MonoBehaviour
         }
 
         var list = d.Players.OrderByDescending(p => p.Score).ToList();
+        PartyHud.BeginSide(new Rect(W - 262, 84, 244, 22 + list.Count * 34), Panel, Edge);   // 2026-12-10: « » o L la esconde a la derecha
         MultiverseUI.DrawPanel(new Rect(W - 262, 84, 244, 22 + list.Count * 34), Panel, Edge);
         float y = 94;
         foreach (var p in list)
@@ -55,7 +58,10 @@ public sealed class FlapHUD : MonoBehaviour
             Shadowed(new Rect(W - 80, y - 2, 70, 22), p.Dead ? p.Score + " ✕" : p.Score + (p.Lives > 1 ? " ♥♥" : " ♥"), left, p.Dead ? new Color(.7f, .7f, .7f) : Color.white);
             y += 34;
         }
+        PartyHud.EndSide();
+        PartyHud.BeginFade(0xFEED, new Rect(18, 90, 420, d.Feed.Count * 26));
         for (int i = 0; i < d.Feed.Count; i++) Shadowed(new Rect(18, 90 + i * 26, 420, 24), d.Feed[i], left, new Color(1f, 1f, 1f, 1f - i * .18f));
+        PartyHud.EndFade();
 
         if (d.State == FlapDirector.Phase.Waiting) { MultiverseUI.DrawPanel(new Rect(W * .5f - 260, H * .4f - 40, 520, 80), Panel, Edge); Shadowed(new Rect(W * .5f - 260, H * .4f - 40, 520, 80), d.WaitingText, mid, Color.white); }
         if (d.State == FlapDirector.Phase.Countdown) { int n = Mathf.CeilToInt(d.Countdown); Shadowed(new Rect(0, H * .3f - 60, W, 120), n > 3 ? "¡PREPARADOS!" : n.ToString(), big, new Color(1f, .85f, .3f)); }

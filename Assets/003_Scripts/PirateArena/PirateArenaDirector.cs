@@ -248,9 +248,11 @@ public sealed class PirateArenaDirector : MonoBehaviour
         float width = Screen.width / scale, height = Screen.height / scale;
         int alive = 0;
         foreach (PirateFighter fighter in _fighters) if (fighter != null && fighter.IsAlive) alive++;
+        PartyHud.BeginFade(0xA4E1, new Rect(18, 18, 265, 82));   // 2026-12-10: transparente si tapa a alguien
         Panel(new Rect(18, 18, 265, 82));
         GUI.Label(new Rect(32, 27, 260, 30), "ARENA DEL CAOS", hudTitle);
         GUI.Label(new Rect(32, 61, 260, 28), "EN PIE  " + alive + " / " + _fighters.Count + "    ·    " + FormatTime(_roundTime), hudText);
+        PartyHud.EndFade();
         DrawFighterStatus(width, scale);
         if (!IsPlaying && !_finished)
             GUI.Label(new Rect(width * 0.25f, height * 0.35f, width * 0.5f, 80),
@@ -284,6 +286,7 @@ public sealed class PirateArenaDirector : MonoBehaviour
         if (player.IsAlive && !player.IsStunned && !player.IsHeld && !player.IsRecovering &&
             player.GripStamina > .98f && player.HitStrain <= 0f && !player.LeftReach && !player.RightReach && !player.GripNeedsRelease) return;
         float x = width - 306f;
+        PartyHud.BeginFade(0xA4E2, new Rect(x, 18f, 288f, 172f));   // 2026-12-10: transparente si tapa a alguien
         Panel(new Rect(x, 18f, 288f, 172f));
         string state = !player.IsAlive ? "ELIMINADO · observando" : player.IsKnockedOut ? "KO · " + player.KnockoutRemaining.ToString("0.0") + " s" :
             player.IsStunned ? "ATURDIDO" : player.IsHeld ? "ATRAPADO · Espacio " + player.EscapeProgress + "/3" :
@@ -296,6 +299,7 @@ public sealed class PirateArenaDirector : MonoBehaviour
         string hands = "Izq: " + (player.LeftGripped ? "AGARRADA" : player.LeftReach ? "buscando" : "libre") +
             " · Der: " + (player.RightGripped ? "AGARRADA" : player.RightReach ? "buscando" : "libre");
         GUI.Label(new Rect(x + 14f, 137f, 260f, 42f), player.GripNeedsRelease ? "Suelta los botones para volver a agarrar" : hands, statusText);
+        PartyHud.EndFade();
     }
 
     private static void Meter(Rect rect, float fill, Color color)

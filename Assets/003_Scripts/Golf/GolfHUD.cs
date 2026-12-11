@@ -35,10 +35,12 @@ public sealed class GolfHUD : MonoBehaviour
 
         if (h != null)
         {
+            PartyHud.BeginFade(0x4EAD, new Rect(W * .5f - 210, 10, 420, 62));   // 2026-12-10: transparente si tapa a alguien
             MultiverseUI.DrawPanel(new Rect(W * .5f - 210, 10, 420, 62), Panel, Edge);
             Shadowed(new Rect(W * .5f - 210, 12, 420, 30), "HOYO " + (d.HoleIndex + 1) + "/" + GolfDirector.Holes + " · " + h.Name.ToUpperInvariant() + " · PAR " + h.Par, small, new Color(1f, .95f, .6f));
             string sub = d.CountdownLeft >= 0f ? "<color=#ff8866>¡QUEDA " + Mathf.CeilToInt(d.CountdownLeft) + " s!</color>" : "Nadie ha embocado todavía";
             Shadowed(new Rect(W * .5f - 210, 38, 420, 30), sub, tiny, Color.white);
+            PartyHud.EndFade();
         }
         if (d.CountdownLeft >= 0f && d.State == GolfDirector.Phase.Playing)
             Shadowed(new Rect(W * .5f - 100, 76, 200, 60), Mathf.CeilToInt(d.CountdownLeft).ToString(), big, d.CountdownLeft < 10f ? new Color(1f, .4f, .3f) : new Color(1f, .85f, .4f));
@@ -56,6 +58,7 @@ public sealed class GolfHUD : MonoBehaviour
         // Live strokes of everybody on this hole.
         if (d.State == GolfDirector.Phase.Playing || d.State == GolfDirector.Phase.Intro)
         {
+            PartyHud.BeginSide(new Rect(W - 262, 84, 244, 16 + d.Players.Count * 28), Panel, Edge);   // 2026-12-10: « » o L la esconde a la derecha
             MultiverseUI.DrawPanel(new Rect(W - 262, 84, 244, 16 + d.Players.Count * 28), Panel, Edge);
             float y = 92;
             foreach (var p in d.Players.OrderBy(p => d.Total(d.Players.IndexOf(p))))
@@ -66,8 +69,11 @@ public sealed class GolfHUD : MonoBehaviour
                 Shadowed(new Rect(W - 110, y, 90, 24), now + "  (" + d.Total(s) + ")", left, Color.white);
                 y += 28;
             }
+            PartyHud.EndSide();
         }
+        PartyHud.BeginFade(0xFEED, new Rect(18, 84, 440, d.Feed.Count * 24));
         for (int i = 0; i < d.Feed.Count; i++) Shadowed(new Rect(18, 84 + i * 24, 440, 22), d.Feed[i], left, new Color(1f, 1f, 1f, 1f - i * .18f));
+        PartyHud.EndFade();
         if (!string.IsNullOrEmpty(d.Notice)) { MultiverseUI.DrawPanel(new Rect(W * .5f - 300, 140, 600, 44), new Color(.15f, .25f, .1f, .9f), Edge); Shadowed(new Rect(W * .5f - 300, 140, 600, 44), d.Notice, small, Color.white); }
         if (d.State == GolfDirector.Phase.Waiting) Shadowed(new Rect(0, H * .4f, W, 60), d.WaitingText, mid, Color.white);
         if (d.State == GolfDirector.Phase.Intro && h != null)

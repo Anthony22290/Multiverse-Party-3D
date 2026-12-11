@@ -32,13 +32,16 @@ public sealed class RepartoHUD : MonoBehaviour
         GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1));
         float W = Screen.width / scale, H = Screen.height / scale; var me = d.Human;
 
+        PartyHud.BeginFade(0x4EAD, new Rect(W * .5f - 190, 10, 380, 64));   // 2026-12-10: transparente si tapa a alguien
         MultiverseUI.DrawPanel(new Rect(W * .5f - 190, 10, 380, 64), Panel, Edge);
         Shadowed(new Rect(W * .5f - 190, 12, 380, 28), "REPARTO LOCO", small, new Color(1f, .82f, .4f));
         int secs = Mathf.CeilToInt(d.TimeLeft);
         Color clock = d.State == RepartoDirector.Phase.Playing && secs <= 10 ? Color.Lerp(Color.white, new Color(1f, .4f, .3f), .5f + .5f * Mathf.Sin(Time.time * 10f)) : Color.white;
         Shadowed(new Rect(W * .5f - 190, 38, 380, 32), d.State == RepartoDirector.Phase.Finished ? "¡fin!" : (secs / 60) + ":" + (secs % 60).ToString("00"), mid, clock);
+        PartyHud.EndFade();
 
         var list = d.Ranking();
+        PartyHud.BeginSide(new Rect(W - 262, 84, 244, 22 + list.Count * 32), Panel, Edge);   // 2026-12-10: « » o L la esconde a la derecha
         MultiverseUI.DrawPanel(new Rect(W - 262, 84, 244, 22 + list.Count * 32), Panel, Edge);
         float y = 94;
         foreach (var p in list)
@@ -48,7 +51,10 @@ public sealed class RepartoHUD : MonoBehaviour
             Shadowed(new Rect(W - 82, y, 60, 28), d.Scores[p.Slot].ToString(), left, Color.white);
             y += 32;
         }
+        PartyHud.EndSide();
+        PartyHud.BeginFade(0xFEED, new Rect(18, 92, 520, d.Feed.Count * 26));
         for (int i = 0; i < d.Feed.Count; i++) Shadowed(new Rect(18, 92 + i * 26, 520, 24), d.Feed[i], left, new Color(1f, 1f, 1f, 1f - i * .18f));
+        PartyHud.EndFade();
 
         if (me != null && d.CanMove)
         {

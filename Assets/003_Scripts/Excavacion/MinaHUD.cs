@@ -33,10 +33,12 @@ public sealed class MinaHUD : MonoBehaviour
         float W = Screen.width / scale, H = Screen.height / scale; var me = d.Human;
 
         // Title and clock.
+        PartyHud.BeginFade(0x4EAD, new Rect(W * .5f - 190, 10, 380, 62));   // 2026-12-10: transparente si tapa a alguien
         MultiverseUI.DrawPanel(new Rect(W * .5f - 190, 10, 380, 62), Panel, Edge);
         Shadowed(new Rect(W * .5f - 190, 12, 380, 30), "PICO, PALA Y TIJERA", small, new Color(1f, .82f, .4f));
         string clock = d.State == MinaDirector.Phase.Running || d.State == MinaDirector.Phase.Finished ? Mathf.CeilToInt(d.Remaining) + " s" : "--";
         Shadowed(new Rect(W * .5f - 190, 38, 380, 30), "quedan " + clock + "   ·   tesoro a " + MinaDirector.Depth + " bloques", tiny, d.Remaining <= 10f ? new Color(1f, .5f, .4f) : Color.white);
+        PartyHud.EndFade();
 
         // Tool bar.
         if (me != null)
@@ -56,6 +58,7 @@ public sealed class MinaHUD : MonoBehaviour
 
         // Depth ladder (race).
         var list = d.Miners.OrderByDescending(m => m.Depth).ToList();
+        PartyHud.BeginSide(new Rect(W - 262, 84, 244, 22 + list.Count * 34), Panel, Edge);   // 2026-12-10: « » o L la esconde a la derecha
         MultiverseUI.DrawPanel(new Rect(W - 262, 84, 244, 22 + list.Count * 34), Panel, Edge);
         float y = 94;
         foreach (var m in list)
@@ -66,6 +69,7 @@ public sealed class MinaHUD : MonoBehaviour
             Shadowed(new Rect(W - 90, y - 2, 70, 22), m.Finished ? "¡TESORO!" : m.Depth + " m", left, Color.white);
             y += 34;
         }
+        PartyHud.EndSide();
 
         if (d.State == MinaDirector.Phase.Waiting) { MultiverseUI.DrawPanel(new Rect(W * .5f - 260, H * .4f - 40, 520, 80), Panel, Edge); Shadowed(new Rect(W * .5f - 260, H * .4f - 40, 520, 80), d.WaitingText, mid, Color.white); }
         if (d.State == MinaDirector.Phase.Countdown)

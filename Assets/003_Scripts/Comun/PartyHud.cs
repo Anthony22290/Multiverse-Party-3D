@@ -15,6 +15,17 @@ public static class PartyHud
     public static void Begin(Color panel, Color edge)
     {
         Panel = panel; Edge = edge;
+        Ensure();
+        GUI.color = PartyPauseMenu.IsOpen ? Color.clear : Color.white;   // 2026-11-21: el menú de pausa común tapa el HUD
+        float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
+        GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1));
+    }
+
+    /// <summary>2026-12-10: estilos y tamaño virtual (W, H) listos, también para los HUD que no usan <see cref="Begin"/>.</summary>
+    public static void Ensure()
+    {
+        float sc = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
+        W = Screen.width / sc; H = Screen.height / sc;
         if (Big == null)
         {
             GUIStyle S(Font f, int size, TextAnchor a) { var s = new GUIStyle(GUI.skin.label) { font = f, fontSize = size, alignment = a, fontStyle = FontStyle.Bold, wordWrap = true, richText = true }; s.normal.textColor = Color.white; return s; }
@@ -22,10 +33,6 @@ public static class PartyHud
             Small = S(MultiverseUI.BodyFont, 19, TextAnchor.MiddleCenter); Tiny = S(MultiverseUI.BodyFont, 15, TextAnchor.MiddleCenter);
             Left = S(MultiverseUI.BodyFont, 17, TextAnchor.MiddleLeft); Left.wordWrap = false; Left.clipping = TextClipping.Clip;
         }
-        GUI.color = PartyPauseMenu.IsOpen ? Color.clear : Color.white;   // 2026-11-21: el menú de pausa común tapa el HUD
-        float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
-        GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1));
-        W = Screen.width / scale; H = Screen.height / scale;
     }
 
     public static void Label(Rect r, string text, GUIStyle s, Color c)
@@ -38,18 +45,22 @@ public static class PartyHud
 
     public static void Header(string title, string sub, Color titleColor, bool urgent = false)
     {
+        BeginFade(0x4EAD, new Rect(W * .5f - 200, 10, 400, 64));   // 2026-12-10: transparente si tapa a alguien
         MultiverseUI.DrawPanel(new Rect(W * .5f - 200, 10, 400, 64), Panel, Edge);
         Label(new Rect(W * .5f - 200, 12, 400, 28), title, Small, titleColor);
         Color c = urgent ? Color.Lerp(Color.white, new Color(1f, .4f, .3f), .5f + .5f * Mathf.Sin(Time.time * 10f)) : Color.white;
         Label(new Rect(W * .5f - 200, 38, 400, 32), sub, Small, c);
+        EndFade();
     }
 
     /// <summary>2026-11-25: cabecera de una sola línea, para los juegos cuyo escenario ya lleva el nombre del juego en grande.</summary>
     public static void InfoBar(string text, Color color, bool urgent = false)
     {
+        BeginFade(0x4EAD, new Rect(W * .5f - 200, 10, 400, 40));
         MultiverseUI.DrawPanel(new Rect(W * .5f - 200, 10, 400, 40), Panel, Edge);
         Color c = urgent ? Color.Lerp(color, new Color(1f, .4f, .3f), .5f + .5f * Mathf.Sin(Time.time * 10f)) : color;
         Label(new Rect(W * .5f - 200, 13, 400, 32), text, Small, c);
+        EndFade();
     }
 
     public static string Clock(float seconds) { int s = Mathf.CeilToInt(Mathf.Max(0f, seconds)); return (s / 60) + ":" + (s % 60).ToString("00"); }
@@ -57,6 +68,7 @@ public static class PartyHud
     /// <summary>Right-hand list: (name, colour, value text, dimmed, is you).</summary>
     public static void Players(List<(string name, Color color, string value, bool dim, bool you)> rows)
     {
+        BeginSide(new Rect(W - 272, 84, 254, 22 + rows.Count * 32));   // 2026-12-10: se esconde a la derecha y se desvanece
         MultiverseUI.DrawPanel(new Rect(W - 272, 84, 254, 22 + rows.Count * 32), Panel, Edge);
         float y = 94;
         foreach (var r in rows)
@@ -66,9 +78,10 @@ public static class PartyHud
             Label(new Rect(W - 104, y, 84, 28), r.value, Left, Color.white);
             y += 32;
         }
+        EndSide();
     }
 
-    public static void Feed(List<string> feed) { for (int i = 0; i < feed.Count; i++) Label(new Rect(18, 92 + i * 26, 540, 24), feed[i], Left, new Color(1f, 1f, 1f, 1f - i * .18f)); }
+    public static void Feed(List<string> feed) { if (feed.Count > 0) BeginFade(0xFEED, new Rect(18, 92, 540, feed.Count * 26)); for (int i = 0; i < feed.Count; i++) Label(new Rect(18, 92 + i * 26, 540, 24), feed[i], Left, new Color(1f, 1f, 1f, 1f - i * .18f)); if (feed.Count > 0) EndFade(); }
 
     public static void Countdown(float countdown, Color color, string line1, string line2, string line3, float y = .22f)
     {
@@ -110,4 +123,106 @@ public static class PartyHud
         if (GUI.Button(b1, "Continuar", Small)) resume();
         if (GUI.Button(b2, MultiverseParty.InMatch ? "Salir de la fiesta" : "Salir", Small)) quit();
     }
+
+    // ------------------------------------------------------------------ 2026-12-10 · el HUD no tapa a nadie
+    // Los paneles se vuelven casi transparentes cuando un personaje (cualquier CharacterLook) queda detrás, y la
+    // lista de jugadores de la derecha se puede esconder deslizándola hacia el borde (pestaña « » o tecla L).
+
+    static readonly List<Renderer> people = new List<Renderer>();
+    static readonly List<Vector2> points = new List<Vector2>();
+    static readonly Dictionary<int, float> fades = new Dictionary<int, float>();
+    static float nextScan, slide = -1f; static int pointsFrame = -1, sideKeyFrame = -1;
+    static Color fadeSaved = Color.white, sideColor = Color.white; static Matrix4x4 sideMatrix = Matrix4x4.identity;
+    const string SideKey = "Multiverse_HudListaOculta";
+
+    /// <summary>La lista de jugadores está escondida en el borde derecho (se recuerda entre partidas).</summary>
+    public static bool SideHidden { get => PlayerPrefs.GetInt(SideKey, 0) == 1; set { PlayerPrefs.SetInt(SideKey, value ? 1 : 0); PlayerPrefs.Save(); } }
+
+    /// <summary>Puntos de pantalla (coordenadas virtuales 1280×720 del HUD) de pies, cuerpo y cabeza de cada personaje visible.</summary>
+    static void Points()
+    {
+        if (pointsFrame == Time.frameCount) return;
+        pointsFrame = Time.frameCount; points.Clear();
+        if (Time.unscaledTime >= nextScan || people.Exists(r => r == null))
+        {
+            nextScan = Time.unscaledTime + 1f; people.Clear();
+            foreach (var look in UnityEngine.Object.FindObjectsByType<CharacterLook>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                Renderer best = null; float size = 0f;
+                foreach (var r in look.GetComponentsInChildren<Renderer>()) { float v = r.bounds.size.sqrMagnitude; if (v > size) { size = v; best = r; } }
+                if (best != null) people.Add(best);
+            }
+        }
+        var cam = Camera.main; if (cam == null) return;
+        float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f); if (scale <= 0f) return;
+        foreach (var r in people)
+        {
+            if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+            var b = r.bounds;
+            for (int k = 0; k < 3; k++)
+            {
+                var sp = cam.WorldToScreenPoint(b.center + Vector3.up * b.extents.y * (k - 1));
+                if (sp.z <= 0f) continue;
+                points.Add(new Vector2(sp.x / scale, (Screen.height - sp.y) / scale));
+            }
+        }
+    }
+
+    /// <summary>¿Hay algún personaje detrás de este rectángulo (coordenadas virtuales)?</summary>
+    public static bool Covers(Rect r)
+    {
+        Points();
+        var big = new Rect(r.x - 14f, r.y - 14f, r.width + 28f, r.height + 28f);
+        foreach (var p in points) if (big.Contains(p)) return true;
+        return false;
+    }
+
+    /// <summary>Opacidad suavizada de un panel: baja a ~25 % mientras alguien está detrás.</summary>
+    public static float Fade(int id, Rect r)
+    {
+        if (!fades.TryGetValue(id, out float a)) a = 1f;
+        if (Event.current == null || Event.current.type == EventType.Repaint)
+        {
+            a = Mathf.MoveTowards(a, Covers(r) ? .24f : 1f, Time.unscaledDeltaTime * 5f);
+            fades[id] = a;
+        }
+        return a;
+    }
+
+    /// <summary>Empieza un bloque que se desvanece si tapa a alguien. Cerrar con <see cref="EndFade"/>.</summary>
+    public static void BeginFade(int id, Rect r)
+    {
+        fadeSaved = GUI.color;
+        GUI.color = new Color(fadeSaved.r, fadeSaved.g, fadeSaved.b, fadeSaved.a * Fade(id, r));
+    }
+    public static void EndFade() => GUI.color = fadeSaved;
+
+    /// <summary>
+    /// Empieza la lista lateral derecha (rectángulo <paramref name="panel"/> en coordenadas virtuales): dibuja la pestaña
+    /// para esconderla, la desliza fuera de la pantalla si está escondida y la desvanece si tapa a alguien.
+    /// Todo lo que se dibuje hasta <see cref="EndSide"/> se mueve con ella. Hay que llamar antes a Begin (o fijar W y H).
+    /// </summary>
+    public static void BeginSide(Rect panel) => BeginSide(panel, Panel, Edge);
+    public static void BeginSide(Rect panel, Color fill, Color edge)
+    {
+        Ensure();
+        bool hidden = SideHidden;
+        var kb = UnityEngine.InputSystem.Keyboard.current;
+        if (kb != null && kb.lKey.wasPressedThisFrame && sideKeyFrame != Time.frameCount && !PartyChat.IsOpen) { sideKeyFrame = Time.frameCount; hidden = !hidden; SideHidden = hidden; }
+        if (slide < 0f) slide = hidden ? 1f : 0f;
+        if (Event.current == null || Event.current.type == EventType.Repaint) slide = Mathf.MoveTowards(slide, hidden ? 1f : 0f, Time.unscaledDeltaTime * 5f);
+        float k = Mathf.SmoothStep(0f, 1f, slide), off = (W - panel.x + 6f) * k;
+
+        sideColor = GUI.color; sideMatrix = GUI.matrix;
+        // Pestaña: pegada al borde izquierdo de la lista; con la lista escondida queda sola en el borde derecho.
+        var tab = new Rect(panel.x - 34f + off, panel.y + 4f, 28f, 46f);
+        MultiverseUI.DrawPanel(tab, fill, edge);
+        Label(tab, hidden ? "«" : "»", Mid, Color.white);
+        if (GUI.Button(tab, GUIContent.none, GUIStyle.none)) { SideHidden = !hidden; MultiverseUI.PlayClick(false); }
+
+        var moved = new Rect(panel.x + off, panel.y, panel.width, panel.height);
+        GUI.color = new Color(sideColor.r, sideColor.g, sideColor.b, sideColor.a * Fade(0x51DE, moved) * (1f - k * .6f));
+        GUI.matrix = sideMatrix * Matrix4x4.Translate(new Vector3(off, 0f, 0f));
+    }
+    public static void EndSide() { GUI.matrix = sideMatrix; GUI.color = sideColor; }
 }

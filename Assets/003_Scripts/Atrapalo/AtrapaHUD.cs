@@ -33,10 +33,13 @@ public sealed class AtrapaHUD : MonoBehaviour
         float W = Screen.width / scale, H = Screen.height / scale; var me = d.Human;
 
         // 2026-11-25: una sola línea (el título y las reglas ya están en el telón del escenario).
+        PartyHud.BeginFade(0x4EAD, new Rect(W * .5f - 200, 10, 400, 40));   // 2026-12-10: transparente si tapa a alguien
         MultiverseUI.DrawPanel(new Rect(W * .5f - 200, 10, 400, 40), Panel, Edge);
         Shadowed(new Rect(W * .5f - 200, 13, 400, 32), d.State == AtrapaDirector.Phase.Finished ? "¡fin!" : "lanzamiento " + Mathf.Max(1, d.ThrowIndex + 1) + " de " + AtrapaDirector.MaxThrows + "  ·  primero a " + AtrapaDirector.Goal, small, new Color(1f, .82f, .4f));
+        PartyHud.EndFade();
 
         var list = d.Ranking();
+        PartyHud.BeginSide(new Rect(W - 282, 84, 264, 22 + list.Count * 32), Panel, Edge);   // 2026-12-10: « » o L la esconde a la derecha
         MultiverseUI.DrawPanel(new Rect(W - 282, 84, 264, 22 + list.Count * 32), Panel, Edge);
         float y = 94;
         foreach (var p in list)
@@ -46,7 +49,10 @@ public sealed class AtrapaHUD : MonoBehaviour
             Shadowed(new Rect(W - 56, y, 40, 28), p.Score.ToString(), left, Color.white);
             y += 32;
         }
+        PartyHud.EndSide();
+        PartyHud.BeginFade(0xFEED, new Rect(18, 92, 560, d.Feed.Count * 26));
         for (int i = 0; i < d.Feed.Count; i++) Shadowed(new Rect(18, 92 + i * 26, 560, 24), d.Feed[i], left, new Color(1f, 1f, 1f, 1f - i * .18f));
+        PartyHud.EndFade();
 
         // Legend + your state.
         if (d.State == AtrapaDirector.Phase.Playing && me != null)

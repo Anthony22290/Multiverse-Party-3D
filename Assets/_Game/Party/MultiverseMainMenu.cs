@@ -13,6 +13,7 @@ public sealed class MultiverseMainMenu : MonoBehaviour
     public Material wood, darkWood, water, brass;
 
     InputField nameField, codeField;
+    GameObject logoPanel;
     Text status, sizeLabel, logoSub, rulesText, mapsLabel, orderText, goalText;
     GameObject mapsPanel;
     Button[] sizeButtons = new Button[3];
@@ -181,6 +182,7 @@ public sealed class MultiverseMainMenu : MonoBehaviour
         scaler.referenceResolution = new Vector2(1280, 720); scaler.matchWidthOrHeight = .5f; scaler.screenMatchMode = UnityEngine.UI.CanvasScaler.ScreenMatchMode.Expand;
 
         var logo = Rect("Logo", root.transform, new Vector2(0, 1), new Vector2(330, -110), new Vector2(560, 150));
+        logoPanel = logo.gameObject;   // 2026-12-10: se oculta en el vestuario (tapaba los sombreros)
         var logoImg = logo.gameObject.AddComponent<Image>(); logoImg.color = new Color(Ink.r, Ink.g, Ink.b, .9f);
         Label("MULTIVERSE\nPARTY 3D", logo, new Vector2(0, 14), new Vector2(520, 110), 50, Gold);
         logoSub = Label("", logo, new Vector2(0, -54), new Vector2(520, 30), 17, Cream);
@@ -312,6 +314,7 @@ public sealed class MultiverseMainMenu : MonoBehaviour
         if (mainPanel != null) mainPanel.SetActive(show);
         if (pickPanel != null) pickPanel.SetActive(show);
         if (rulesPanel != null) rulesPanel.SetActive(show);
+        if (logoPanel != null) logoPanel.SetActive(show);   // 2026-12-10: el letrero tapaba la cabeza del Fiestero en el vestuario
     }
 
     void OpenWardrobe()

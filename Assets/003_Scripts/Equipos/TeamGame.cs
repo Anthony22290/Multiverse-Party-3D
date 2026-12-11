@@ -217,11 +217,13 @@ public abstract class TeamGame : MonoBehaviour, IMoverHost
         if (State == Phase.Menu) { MenuCard(W, H); return; }
         // Header: score of both teams and the clock.
         var box = new Rect(W * .5f - 260, 10, 520, 70);
+        PartyHud.BeginFade(0x4EAD, box);   // 2026-12-10: transparente si tapa a alguien
         MultiverseUI.DrawPanel(box, PartyHud.Panel, PartyHud.Edge);
         PartyHud.Label(new Rect(box.x, box.y + 4, box.width, 26), Title, PartyHud.Small, Accent);
         PartyHud.Label(new Rect(box.x + 10, box.y + 30, 180, 36), TeamNames[0] + "  " + ScoreText(0), PartyHud.Mid, TeamColors[0]);
         PartyHud.Label(new Rect(box.xMax - 190, box.y + 30, 180, 36), ScoreText(1) + "  " + TeamNames[1], PartyHud.Mid, TeamColors[1]);
         PartyHud.Label(new Rect(box.x + 190, box.y + 34, 140, 30), State == Phase.Finished ? "¡fin!" : PartyHud.Clock(TimeLeft), PartyHud.Small, State == Phase.Playing && TimeLeft < 10f ? new Color(1f, .5f, .4f) : Color.white);
+        PartyHud.EndFade();
         PartyHud.Feed(Feed);
         if (Human != null && State != Phase.Finished)
             PartyHud.Label(new Rect(W - 300, 14, 284, 26), "tu equipo: " + TeamNames[Team[0]], PartyHud.Small, TeamColors[Team[0]]);

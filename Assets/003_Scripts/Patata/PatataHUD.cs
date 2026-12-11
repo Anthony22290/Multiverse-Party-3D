@@ -31,22 +31,22 @@ public sealed class PatataHUD : MonoBehaviour
         GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1));
         float W = Screen.width / scale, H = Screen.height / scale; var me = d.Human;
 
-        // Header.
-        MultiverseUI.DrawPanel(new Rect(W * .5f - 200, 10, 400, 62), Panel, Edge);
-        Shadowed(new Rect(W * .5f - 200, 12, 400, 30), "PATATA CALIENTE", small, new Color(1f, .8f, .45f));
-        string sub = d.State == PatataDirector.Phase.Finished ? "¡fin!" : "ronda " + Mathf.Min(d.Round + 1, d.Rounds) + "/" + d.Rounds + "   ·   quedan " + d.AliveCount;
-        Shadowed(new Rect(W * .5f - 200, 38, 400, 30), sub, tiny, Color.white);
-
-        // Heat of the potato (grows with time; the real fuse stays secret).
-        if (d.State == PatataDirector.Phase.Playing && d.HolderSlot >= 0)
+        // Header + heat in ONE compact panel (2026-12-10: antes eran dos bloques que tapaban la parte de arriba del escenario).
+        bool hot = d.State == PatataDirector.Phase.Playing && d.HolderSlot >= 0;
+        var head = new Rect(W * .5f - 210, 8, 420, hot ? 64 : 34);
+        PartyHud.BeginFade(0x4EAD, head);   // transparente si hay alguien detrás
+        float heat = hot ? d.Heat : 0f, hpulse = .5f + .5f * Mathf.Sin(Time.time * Mathf.Lerp(4f, 22f, heat));
+        MultiverseUI.DrawPanel(head, Panel, hot ? Color.Lerp(Edge, Hot, heat * hpulse) : Edge);
+        string sub = d.State == PatataDirector.Phase.Finished ? "¡fin!" : "ronda " + Mathf.Min(d.Round + 1, d.Rounds) + "/" + d.Rounds + "  ·  quedan " + d.AliveCount;
+        Shadowed(new Rect(head.x + 8, head.y + 4, head.width - 16, 26), "<color=#FFCC73>PATATA CALIENTE</color>   ·   " + sub, tiny, Color.white);
+        if (hot)
         {
-            var holder = d.Players[d.HolderSlot]; float heat = d.Heat;
-            float pulse = .5f + .5f * Mathf.Sin(Time.time * Mathf.Lerp(4f, 22f, heat));
-            var box = new Rect(W * .5f - 200, 80, 400, 52);
-            MultiverseUI.DrawPanel(box, Panel, Color.Lerp(Edge, Hot, heat * pulse));
-            Shadowed(new Rect(box.x, box.y + 2, box.width, 24), "la patata la tiene: <b>" + holder.DisplayName + (holder.IsHuman ? " (¡TÚ!)" : "") + "</b>", tiny, holder.Color);
-            MultiverseUI.DrawMeter(new Rect(box.x + 20, box.y + 30, box.width - 40, 12), heat, new Color(0, 0, 0, .5f), Color.Lerp(new Color(1f, .85f, .4f), Hot, heat));
+            // Heat of the potato (grows with time; the real fuse stays secret).
+            var holder = d.Players[d.HolderSlot];
+            Shadowed(new Rect(head.x + 8, head.y + 28, head.width - 16, 20), "la tiene: <b>" + holder.DisplayName + (holder.IsHuman ? " (¡TÚ!)" : "") + "</b>", tiny, holder.Color);
+            MultiverseUI.DrawMeter(new Rect(head.x + 24, head.y + 50, head.width - 48, 7), heat, new Color(0, 0, 0, .5f), Color.Lerp(new Color(1f, .85f, .4f), Hot, heat));
         }
+        PartyHud.EndFade();
 
         // You hold it!
         if (me != null && me.Alive && d.HolderSlot == me.Slot && d.State == PatataDirector.Phase.Playing)
@@ -66,6 +66,7 @@ public sealed class PatataHUD : MonoBehaviour
 
         // Players.
         var list = d.Ranking();
+        PartyHud.BeginSide(new Rect(W - 252, 84, 234, 18 + list.Count * 30), Panel, Edge);   // 2026-12-10: « » o L la esconde a la derecha
         MultiverseUI.DrawPanel(new Rect(W - 252, 84, 234, 18 + list.Count * 30), Panel, Edge);
         float y = 92;
         foreach (var p in list)
@@ -75,7 +76,10 @@ public sealed class PatataHUD : MonoBehaviour
             Shadowed(new Rect(W - 96, y, 86, 26), state, left, Color.white);
             y += 30;
         }
+        PartyHud.EndSide();
+        PartyHud.BeginFade(0xFEED, new Rect(18, 90, 460, d.Feed.Count * 26));
         for (int i = 0; i < d.Feed.Count; i++) Shadowed(new Rect(18, 90 + i * 26, 460, 24), d.Feed[i], left, new Color(1f, 1f, 1f, 1f - i * .18f));
+        PartyHud.EndFade();
 
         if (d.State == PatataDirector.Phase.Waiting) { MultiverseUI.DrawPanel(new Rect(W * .5f - 260, H * .4f - 40, 520, 80), Panel, Edge); Shadowed(new Rect(W * .5f - 260, H * .4f - 40, 520, 80), d.WaitingText, mid, Color.white); }
         if (d.State == PatataDirector.Phase.Countdown) { int n = Mathf.CeilToInt(d.Countdown); Shadowed(new Rect(0, H * .26f - 60, W, 120), n > 3 ? "¡PREPARADOS!" : n.ToString(), big, new Color(1f, .8f, .45f)); }

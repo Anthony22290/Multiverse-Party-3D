@@ -221,18 +221,19 @@ public static class MultiverseUI
     {
         if (imguiPanel == null) imguiPanel = new GUIStyle { normal = { background = RoundedTexture }, border = new RectOffset(22, 22, 22, 22) };
         var old = GUI.color;
-        GUI.color = new Color(0, 0, 0, .35f); GUI.Box(new Rect(rect.x, rect.y + 6, rect.width, rect.height), GUIContent.none, imguiPanel);
-        GUI.color = edge; GUI.Box(new Rect(rect.x - 3, rect.y - 3, rect.width + 6, rect.height + 6), GUIContent.none, imguiPanel);
-        GUI.color = fill; GUI.Box(rect, GUIContent.none, imguiPanel);
+        // 2026-12-10: se multiplica por el GUI.color actual, para que los paneles también se desvanezcan (PartyHud.BeginFade).
+        GUI.color = new Color(0, 0, 0, .35f) * old; GUI.Box(new Rect(rect.x, rect.y + 6, rect.width, rect.height), GUIContent.none, imguiPanel);
+        GUI.color = edge * old; GUI.Box(new Rect(rect.x - 3, rect.y - 3, rect.width + 6, rect.height + 6), GUIContent.none, imguiPanel);
+        GUI.color = fill * old; GUI.Box(rect, GUIContent.none, imguiPanel);
         GUI.color = old;
     }
 
     public static void DrawMeter(Rect rect, float fill, Color back, Color front)
     {
         var tex = Pill.texture; var old = GUI.color;
-        GUI.color = back; GUI.DrawTexture(new Rect(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 4), tex, ScaleMode.StretchToFill);
+        GUI.color = back * old; GUI.DrawTexture(new Rect(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 4), tex, ScaleMode.StretchToFill);
         float w = rect.width * Mathf.Clamp01(fill);
-        if (w > 1) { GUI.color = front; GUI.DrawTexture(new Rect(rect.x, rect.y, Mathf.Max(w, rect.height), rect.height), tex, ScaleMode.StretchToFill); }
+        if (w > 1) { GUI.color = front * old; GUI.DrawTexture(new Rect(rect.x, rect.y, Mathf.Max(w, rect.height), rect.height), tex, ScaleMode.StretchToFill); }
         GUI.color = old;
     }
 

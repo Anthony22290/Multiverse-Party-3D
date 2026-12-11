@@ -37,10 +37,12 @@ public sealed class RodillosHUD : MonoBehaviour
         var d = Director; var me = d.Human;
 
         // Title and clock.
+        PartyHud.BeginFade(0x4EAD, new Rect(W * .5f - 200, 10, 400, 62));   // 2026-12-10: transparente si tapa a alguien
         MultiverseUI.DrawPanel(new Rect(W * .5f - 200, 10, 400, 62), Panel, Edge);
         Shadowed(new Rect(W * .5f - 200, 12, 400, 30), "RODILLOS DEL CALABOZO", small, new Color(1f, .75f, .35f));
         string clock = d.State == RodillosDirector.Phase.Running || d.State == RodillosDirector.Phase.Finished ? Mathf.FloorToInt(d.Elapsed / 60f) + ":" + Mathf.FloorToInt(d.Elapsed % 60f).ToString("00") : "--:--";
         Shadowed(new Rect(W * .5f - 200, 38, 400, 30), clock + "   ·   vivos " + d.AliveCount + "/" + d.Runners.Count + (d.Elapsed >= RodillosDirector.SuddenDeath ? "   ·   <color=#ff6655>MUERTE SÚBITA</color>" : ""), tiny, Color.white);
+        PartyHud.EndFade();
 
         // Your lives.
         if (me != null)
@@ -53,6 +55,7 @@ public sealed class RodillosHUD : MonoBehaviour
 
         // Scoreboard.
         float y = 86; var list = d.Runners.OrderByDescending(r => r.Alive).ThenByDescending(r => r.Alive ? r.Lives : r.EliminatedAt).ToList();
+        PartyHud.BeginSide(new Rect(W - 250, y - 6, 232, 16 + list.Count * 30), Panel, Edge);   // 2026-12-10: « » o L la esconde a la derecha
         MultiverseUI.DrawPanel(new Rect(W - 250, y - 6, 232, 16 + list.Count * 30), Panel, Edge);
         foreach (var r in list)
         {
@@ -62,6 +65,7 @@ public sealed class RodillosHUD : MonoBehaviour
             Shadowed(new Rect(W - 100, y, 80, 26), hearts, left, new Color(1f, .35f, .4f));
             y += 30;
         }
+        PartyHud.EndSide();
 
         // Countdown / waiting.
         if (d.State == RodillosDirector.Phase.Waiting) { MultiverseUI.DrawPanel(new Rect(W * .5f - 260, H * .5f - 40, 520, 80), Panel, Edge); Shadowed(new Rect(W * .5f - 260, H * .5f - 40, 520, 80), d.WaitingText, mid, Color.white); }
@@ -88,7 +92,9 @@ public sealed class RodillosHUD : MonoBehaviour
             Shadowed(new Rect(W * .5f - 330, 84, 660, 50), d.Notice, small, new Color(1f, .9f, .6f));
         }
         // Feed.
+        PartyHud.BeginFade(0xFEED, new Rect(18, 90, 420, d.Feed.Count * 26));
         for (int i = 0; i < d.Feed.Count; i++) Shadowed(new Rect(18, 90 + i * 26, 420, 24), d.Feed[i], left, new Color(1f, 1f, 1f, 1f - i * .18f));
+        PartyHud.EndFade();
 
         if (me != null && !me.Alive && d.State == RodillosDirector.Phase.Running)
         {
